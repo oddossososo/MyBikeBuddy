@@ -17,7 +17,7 @@
       viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
         url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         credit:"Imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community",
-        maximumLevel:19
+        maximumLevel:21
       }));
 
       // Drive Cesium's sun from the real clock so the day/night terminator
@@ -34,6 +34,9 @@
       viewer.scene.fog.density=2.0e-4;
       viewer.scene.globe.depthTestAgainstTerrain=false;
       viewer.scene.highDynamicRange=true;
+      viewer.resolutionScale=Math.min(window.devicePixelRatio||1,2);
+      viewer.scene.msaaSamples=4;
+      viewer.scene.globe.maximumScreenSpaceError=1;
       viewer.scene.screenSpaceCameraController.minimumZoomDistance=35;
       viewer.scene.screenSpaceCameraController.maximumZoomDistance=20000000;
 
@@ -43,7 +46,7 @@
         point:{pixelSize:13,color:Cesium.Color.fromCssColorString("#a5f1c1"),outlineColor:Cesium.Color.WHITE,outlineWidth:3,heightReference:Cesium.HeightReference.CLAMP_TO_GROUND},
         label:{text:"YOU",font:"bold 12px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-25),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}
       });
-      viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(138.6007,-34.9285,2200),orientation:{heading:0,pitch:Cesium.Math.toRadians(-48),roll:0}});
+      viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(138.6007,-34.9285,700),orientation:{heading:0,pitch:Cesium.Math.toRadians(-48),roll:0}});
       status("3D globe · live day/night sunlight");
       return true;
     }catch(error){console.error("MyBikeBuddy 3D map:",error);status("3D map failed · using 2D map");return false;}
@@ -60,7 +63,7 @@
     if(follow&&visible){
       viewer.camera.cancelFlight();
       viewer.camera.flyTo({
-        destination:Cesium.Cartesian3.fromDegrees(longitude,latitude,Math.max(180,Math.min(1800,(viewer.camera.positionCartographic.height||900)*.9))),
+        destination:Cesium.Cartesian3.fromDegrees(longitude,latitude,700),
         orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-48),roll:0},
         duration:.65
       });
@@ -73,6 +76,26 @@
         outline:true,outlineColor:Cesium.Color.fromCssColorString("#24b878").withAlpha(.65)
       }});
     }
+  }
+  function zoomByFactor(factor){
+    if(!viewer)return;
+    const current=viewer.camera.positionCartographic.height||700;
+    const next=Math.max(90,Math.min(20000000,current*factor));
+    if(lastPosition){
+      viewer.camera.flyTo({
+        destination:Cesium.Cartesian3.fromDegrees(lastPosition.longitude,lastPosition.latitude,next),
+        orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-48),roll:0},
+        duration:.3
+      });
+    }else viewer.camera.zoomIn(current-next);
+  }
+  function recenter(){
+    if(!viewer||!lastPosition)return;
+    viewer.camera.flyTo({
+      destination:Cesium.Cartesian3.fromDegrees(lastPosition.longitude,lastPosition.latitude,700),
+      orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-48),roll:0},
+      duration:.55
+    });
   }
   function setVisible(value){
     visible=!!value;
@@ -92,6 +115,6 @@
       if(window.maplibregl&&window.myBikeBuddyMapResize)window.myBikeBuddyMapResize();
     }
   }
-  window.myBikeBuddyGlobe={init,update,setVisible,get visible(){return visible;}};
+  window.myBikeBuddyGlobe={init,update,setVisible,zoomByFactor,recenter,get visible(){return visible;}};
   // Create the heavy Cesium viewer only when the rider opens 3D mode.
 })();
