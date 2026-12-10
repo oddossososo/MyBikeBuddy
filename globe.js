@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[];
+  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[], cameraHeight=160;
   const el=()=>document.getElementById("rideGlobe");
   function status(message){const node=document.getElementById("mapStatus");if(node)node.textContent=message;}
   function init(){
@@ -42,11 +42,12 @@
 
       route=viewer.entities.add({polyline:{positions:[],width:5,material:Cesium.Color.fromCssColorString("#24d18a"),clampToGround:false}});
       marker=viewer.entities.add({
-        position:Cesium.Cartesian3.fromDegrees(138.6007,-34.9285,12),
+        show:false,
+        position:Cesium.Cartesian3.fromDegrees(0,0,0),
         point:{pixelSize:13,color:Cesium.Color.fromCssColorString("#a5f1c1"),outlineColor:Cesium.Color.WHITE,outlineWidth:3,heightReference:Cesium.HeightReference.CLAMP_TO_GROUND},
         label:{text:"YOU",font:"bold 12px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-25),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}
       });
-      viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(138.6007,-34.9285,700),orientation:{heading:0,pitch:Cesium.Math.toRadians(-48),roll:0}});
+      viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(0,0,20000000),orientation:{heading:0,pitch:Cesium.Math.toRadians(-90),roll:0}});
       status("3D globe · live day/night sunlight");
       return true;
     }catch(error){console.error("MyBikeBuddy 3D map:",error);status("3D map failed · using 2D map");return false;}
@@ -56,14 +57,14 @@
     lastPosition={latitude,longitude};lastAccuracy=accuracy;lastPoints=Array.isArray(points)?points.slice(-1500):[];
     if(!viewer)return;
     const position=Cesium.Cartesian3.fromDegrees(longitude,latitude,12);
-    marker.position=position;
+    marker.position=position;marker.show=true;
     const coords=lastPoints.map(p=>Cesium.Cartesian3.fromDegrees(p[1],p[0],8));
     if(coords.length<2)coords.push(position);
     route.polyline.positions=coords;
     if(follow&&visible){
       viewer.camera.cancelFlight();
       viewer.camera.flyTo({
-        destination:Cesium.Cartesian3.fromDegrees(longitude,latitude,700),
+        destination:Cesium.Cartesian3.fromDegrees(longitude,latitude,cameraHeight),
         orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-48),roll:0},
         duration:.65
       });
@@ -79,8 +80,9 @@
   }
   function zoomByFactor(factor){
     if(!viewer)return;
-    const current=viewer.camera.positionCartographic.height||700;
-    const next=Math.max(90,Math.min(20000000,current*factor));
+    const current=viewer.camera.positionCartographic.height||cameraHeight;
+    const next=Math.max(55,Math.min(20000000,current*factor));
+    cameraHeight=next;
     if(lastPosition){
       viewer.camera.flyTo({
         destination:Cesium.Cartesian3.fromDegrees(lastPosition.longitude,lastPosition.latitude,next),
@@ -91,8 +93,9 @@
   }
   function recenter(){
     if(!viewer||!lastPosition)return;
+    cameraHeight=160;
     viewer.camera.flyTo({
-      destination:Cesium.Cartesian3.fromDegrees(lastPosition.longitude,lastPosition.latitude,700),
+      destination:Cesium.Cartesian3.fromDegrees(lastPosition.longitude,lastPosition.latitude,cameraHeight),
       orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-48),roll:0},
       duration:.55
     });
