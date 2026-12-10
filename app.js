@@ -150,8 +150,8 @@
       $("mapZoomIn").addEventListener("click",()=>state.map&&state.map.zoomIn({duration:250}));
       $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut({duration:250}));
       $("mapRecenter").addEventListener("click",()=>{
-        if(state.mapMarker)state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:Math.max(18.5,state.map.getZoom()),duration:450});
-        else if(state.lastPosition)state.map.easeTo({center:[state.lastPosition.longitude,state.lastPosition.latitude],zoom:18.5,duration:450});
+        if(state.mapMarker)state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:Math.max(19.5,state.map.getZoom()),duration:450});
+        else if(state.lastPosition)state.map.easeTo({center:[state.lastPosition.longitude,state.lastPosition.latitude],zoom:19.5,duration:450});
       });
     } catch(error) {
       showMapError(error&&error.message?error.message:String(error));
