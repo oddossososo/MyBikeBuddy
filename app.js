@@ -90,7 +90,7 @@
       el.innerHTML='<span class="rider-marker-pulse"></span><span class="rider-marker-icon">🚴</span><span class="rider-marker-label">YOU</span>';
       el.setAttribute("aria-label","Your live GPS location");
       state.mapMarker=new maplibregl.Marker({element:el,anchor:"center"}).setLngLat([longitude,latitude]).addTo(state.map);
-      state.map.jumpTo({center:[longitude,latitude],zoom:17.2});
+      state.map.easeTo({center:[longitude,latitude],zoom:17.2,pitch:58,duration:650});
       return;
     }
     const from=state.mapMarker.getLngLat(),to={lng:longitude,lat:latitude};
@@ -147,12 +147,18 @@
         zoom:16,
         minZoom:3,
         maxZoom:18,
+        pitch:58,
+        maxPitch:75,
+        bearing:0,
         attributionControl:true,
-        pitchWithRotate:false,
-        dragRotate:false,
+        pitchWithRotate:true,
+        dragRotate:true,
         cooperativeGestures:true
       });
-      state.map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");
+      state.map.addControl(new maplibregl.NavigationControl({showCompass:true}),"top-right");
+      // Enable two-finger map rotation/tilt on touchscreens.
+      if (state.map.touchZoomRotate) state.map.touchZoomRotate.enableRotation();
+      if (state.map.dragRotate) state.map.dragRotate.enable();
       state.map.on("load",()=>{
         styleLoaded=true;
         if(!state.map.getSource("ride-route")){
@@ -211,7 +217,7 @@
       $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut({duration:250}));
       $("mapRecenter").addEventListener("click",()=>{
         if(state.mapMarker){
-          state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:17.2,duration:450});
+          state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:17.2,pitch:58,duration:650});
           return;
         }
         if(!navigator.geolocation){
