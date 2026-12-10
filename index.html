@@ -101,10 +101,10 @@
 
       <section class="panel map-panel" aria-label="Live rider map">
         <div class="panel-heading"><div><p class="eyebrow">LIVE LOCATION</p><h2>Your ride map</h2></div><span class="count-chip" id="mapStatus">Waiting for GPS</span></div>
-        <p class="map-help">Real street map with your live GPS marker, route trail and accuracy circle. Street imagery needs an internet connection.</p>
-        <div class="map-tools"><button id="mapZoomOut" type="button" aria-label="Zoom out">−</button><button id="mapZoomIn" type="button" aria-label="Zoom in">+</button><button id="mapRecenter" type="button">Recenter</button><span>OPENSTREETMAP · LIVE</span></div>
-        <div id="rideMap" class="ride-map" aria-label="Built-in offline GPS map"></div>
-        <p class="map-attribution">© OpenStreetMap contributors · Map tiles load online</p>
+        <p class="map-help">Detailed vector street map with roads, paths, buildings and place labels, plus your live GPS marker and route. Map data loads from OpenFreeMap when online.</p>
+        <div class="map-tools"><button id="mapZoomOut" type="button" aria-label="Zoom out">−</button><button id="mapZoomIn" type="button" aria-label="Zoom in">+</button><button id="mapRecenter" type="button">Recenter</button><span>VECTOR STREET MAP · LIVE</span></div>
+        <div id="rideMap" class="ride-map" aria-label="Interactive vector street map with live GPS tracking"></div>
+        <p class="map-attribution">Map tiles by <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></p>
       </section>
 
       <section class="stats-grid" aria-label="Current ride statistics">
@@ -139,8 +139,8 @@
       <p class="footer-note">MyBikeBuddy · Ride safe, stay aware, and enjoy the journey.</p>
     </main>
   </div>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  <link href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css" rel="stylesheet">
+  <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js" defer></script>
   <script src="./app.js" defer></script>
   <script src="./voice.js" defer></script>
 </body>
