@@ -12,18 +12,31 @@
         homeButton:false,sceneModePicker:false,navigationHelpButton:false,
         fullscreenButton:false,infoBox:false,selectionIndicator:false,
         baseLayer:false,terrainProvider:new Cesium.EllipsoidTerrainProvider(),
-        scene3DOnly:true,shouldAnimate:false
+        scene3DOnly:true,shouldAnimate:true
       });
       viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
         url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         credit:"Imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community",
         maximumLevel:19
       }));
-      viewer.scene.globe.show=true;
+
+      // Drive Cesium's sun from the real clock so the day/night terminator
+      // follows the actual time instead of remaining fixed at a demo time.
+      viewer.clock.currentTime=Cesium.JulianDate.now();
+      viewer.clock.shouldAnimate=true;
+      viewer.clock.multiplier=1;
+      viewer.clock.clockRange=Cesium.ClockRange.UNBOUNDED;
+      viewer.scene.light=new Cesium.SunLight();
       viewer.scene.globe.enableLighting=true;
+      viewer.scene.globe.showGroundAtmosphere=true;
+      viewer.scene.skyAtmosphere.show=true;
+      viewer.scene.fog.enabled=true;
+      viewer.scene.fog.density=2.0e-4;
       viewer.scene.globe.depthTestAgainstTerrain=false;
+      viewer.scene.highDynamicRange=true;
       viewer.scene.screenSpaceCameraController.minimumZoomDistance=35;
       viewer.scene.screenSpaceCameraController.maximumZoomDistance=20000000;
+
       route=viewer.entities.add({polyline:{positions:[],width:5,material:Cesium.Color.fromCssColorString("#24d18a"),clampToGround:false}});
       marker=viewer.entities.add({
         position:Cesium.Cartesian3.fromDegrees(138.6007,-34.9285,12),
@@ -31,8 +44,7 @@
         label:{text:"YOU",font:"bold 12px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-25),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}
       });
       viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(138.6007,-34.9285,2200),orientation:{heading:0,pitch:Cesium.Math.toRadians(-48),roll:0}});
-      viewer.scene.postRender.addEventListener(()=>{if(visible){}});
-      status("3D globe · satellite imagery");
+      status("3D globe · live day/night sunlight");
       return true;
     }catch(error){console.error("MyBikeBuddy 3D map:",error);status("3D map failed · using 2D map");return false;}
   }
@@ -42,7 +54,7 @@
     if(!viewer)return;
     const position=Cesium.Cartesian3.fromDegrees(longitude,latitude,12);
     marker.position=position;
-    const coords=(points||[]).map(p=>Cesium.Cartesian3.fromDegrees(p[1],p[0],8));
+    const coords=lastPoints.map(p=>Cesium.Cartesian3.fromDegrees(p[1],p[0],8));
     if(coords.length<2)coords.push(position);
     route.polyline.positions=coords;
     if(follow&&visible){
@@ -53,9 +65,7 @@
         duration:.65
       });
     }
-    if(accuracyRing){
-      viewer.entities.remove(accuracyRing);accuracyRing=null;
-    }
+    if(accuracyRing){viewer.entities.remove(accuracyRing);accuracyRing=null;}
     if(Number.isFinite(accuracy)&&accuracy>0&&accuracy<500){
       accuracyRing=viewer.entities.add({position:Cesium.Cartesian3.fromDegrees(longitude,latitude),ellipse:{
         semiMajorAxis:accuracy,semiMinorAxis:accuracy,height:2,
@@ -74,7 +84,7 @@
       if(!viewer)init();
       if(viewer){
         requestAnimationFrame(()=>{viewer.resize();if(lastPosition)update(lastPosition.latitude,lastPosition.longitude,lastAccuracy,lastPoints,false);});
-        status("3D globe · satellite imagery");
+        status("3D globe · live day/night sunlight");
       }
     }else{
       const mapStatus=document.getElementById("mapStatus");
