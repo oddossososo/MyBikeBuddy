@@ -40,19 +40,20 @@
         </div>
         <div class="speed-display">
           <div class="speed-number" id="speedValue">0.0</div>
-          <div class="speed-unit">KM/H</div>
+          <div class="speed-unit" id="speedUnit">KM/H</div>
         </div>
         <div class="speed-track"><div class="speed-track-fill" id="speedBar"></div></div>
-        <div class="speed-scale"><span>0</span><span>15</span><span>30</span><span>45</span><span>60+</span></div>
+        <div class="speed-scale" id="speedScale"><span>0</span><span>15</span><span>30</span><span>45</span><span>60+</span></div>
         <div class="ride-actions">
           <button class="button button-primary" id="startButton"><span>▶</span> Start ride</button>
           <button class="button button-secondary" id="stopButton" disabled>■ Stop & save</button>
         </div>
+        <div class="trust-row"><span class="trust-badge trust-waiting" id="gpsTrustBadge">GPS waiting</span><span class="gps-accuracy" id="gpsAccuracy">Accuracy —</span></div>
         <p class="gps-message" id="gpsMessage" role="status">GPS is off. Start a ride to request location access.</p>
       </section>
 
-      <section class="panel voice-panel" aria-label="Voice assistant">
-        <div class="panel-heading"><div><p class="eyebrow">HANDS-FREE RIDE COACH</p><h2>Voice assistant</h2></div><span class="coach-spark">♫</span></div>
+      <section class="panel voice-panel" aria-label="Coach Kokoro voice assistant">
+        <div class="panel-heading"><div><p class="eyebrow">HANDS-FREE RIDE COACH</p><h2>Coach Kokoro</h2></div><span class="coach-spark">♫</span></div>
         <div class="voice-controls">
           <label class="voice-toggle"><input id="voiceEnabled" type="checkbox" checked><span>Voice announcements</span></label>
           <label for="voiceInterval">Updates</label>
@@ -67,14 +68,42 @@
           <select id="kokoroVoice"><option>af_heart</option><option>af_bella</option><option>af_nicole</option><option>am_michael</option><option>am_fenrir</option><option>bf_emma</option></select>
           <button class="button button-secondary" id="saveVoiceSettings" type="button">Save settings</button>
         </details>
-        <p class="coach-note" id="voiceStatus" role="status">Device voice ready. Kokoro is optional.</p>
+        <p class="coach-note" id="voiceStatus" role="status">Device voice ready. Connect a Kokoro endpoint for Kokoro-82M speech.</p>
+      </section>
+
+      <section class="panel settings-panel" aria-label="Regional settings">
+        <div class="panel-heading"><div><p class="eyebrow">REGIONAL SETTINGS</p><h2>Country & speed units</h2></div><span class="count-chip" id="regionBadge">KP · km/h</span></div>
+        <div class="region-controls">
+          <label>Country
+            <select id="countrySelect">
+              <option value="auto">Use device region</option>
+              <option value="KP">🇰🇵 North Korea (simulator)</option>
+              <option value="AU">🇦🇺 Australia</option>
+              <option value="US">🇺🇸 United States</option>
+              <option value="GB">🇬🇧 United Kingdom</option>
+              <option value="CA">🇨🇦 Canada</option>
+              <option value="NZ">🇳🇿 New Zealand</option>
+              <option value="IE">🇮🇪 Ireland</option>
+              <option value="LR">🇱🇷 Liberia</option>
+            </select>
+          </label>
+          <label>Speed units
+            <select id="unitSelect">
+              <option value="auto">Automatic for country</option>
+              <option value="km/h">Kilometres per hour (km/h)</option>
+              <option value="mph">Miles per hour (mph)</option>
+            </select>
+          </label>
+        </div>
+        <p class="coach-note" id="regionNote">Country simulator enabled. Change to device region for automatic regional defaults.</p>
+        <div class="north-korea-note" id="northKoreaEasterEgg" hidden>🇰🇵 <strong>Please don't nuke us 🥺</strong> <span>Offline-friendly mode is on. GPS still needs a working device signal.</span></div>
       </section>
 
       <section class="stats-grid" aria-label="Current ride statistics">
         <article class="stat-card"><span class="stat-icon">◷</span><span class="stat-label">DURATION</span><strong id="durationValue">00:00</strong><small>Ride time</small></article>
-        <article class="stat-card"><span class="stat-icon">⌁</span><span class="stat-label">DISTANCE</span><strong><span id="distanceValue">0.00</span><em> km</em></strong><small>Total distance</small></article>
-        <article class="stat-card"><span class="stat-icon">↗</span><span class="stat-label">AVG SPEED</span><strong><span id="averageValue">0.0</span><em> km/h</em></strong><small>Since start</small></article>
-        <article class="stat-card"><span class="stat-icon">⚡</span><span class="stat-label">TOP SPEED</span><strong><span id="maxValue">0.0</span><em> km/h</em></strong><small>Ride maximum</small></article>
+        <article class="stat-card"><span class="stat-icon">⌁</span><span class="stat-label">DISTANCE</span><strong><span id="distanceValue">0.00</span><em id="distanceUnit"> km</em></strong><small>Total distance</small></article>
+        <article class="stat-card"><span class="stat-icon">↗</span><span class="stat-label">AVG SPEED</span><strong><span id="averageValue">0.0</span><em id="averageUnit"> km/h</em></strong><small>Since start</small></article>
+        <article class="stat-card"><span class="stat-icon">⚡</span><span class="stat-label">TOP SPEED</span><strong><span id="maxValue">0.0</span><em id="maxUnit"> km/h</em></strong><small>Ride maximum</small></article>
       </section>
 
       <section class="content-grid">
