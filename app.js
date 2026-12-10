@@ -75,9 +75,9 @@
     if(area&&latest)area.setData(makeAccuracyGeoJSON(latest[0],latest[1],state.gpsAccuracy||15));
     if(latest&&!state.mapMarker){
       const marker=document.createElement("div");
-      marker.className="rider-marker";marker.textContent="🚴";marker.setAttribute("aria-label","Your live location");
+      marker.className="rider-marker";marker.innerHTML='<span class="rider-marker-pulse"></span><span class="rider-marker-icon">🚴</span><span class="rider-marker-label">YOU</span>';marker.setAttribute("aria-label","Your live GPS location");
       state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([latest[1],latest[0]]).addTo(state.map);
-      state.map.easeTo({center:[latest[1],latest[0]],zoom:17.5,duration:900});
+      state.map.easeTo({center:[latest[1],latest[0]],zoom:19.5,duration:900});
     } else if(latest&&state.mapMarker){
       state.mapMarker.setLngLat([latest[1],latest[0]]);
       state.map.easeTo({center:[latest[1],latest[0]],duration:450});
@@ -124,7 +124,7 @@
     $("mapZoomIn").addEventListener("click",()=>state.map&&state.map.zoomIn({duration:250}));
     $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut({duration:250}));
     $("mapRecenter").addEventListener("click",()=>{
-      if(state.mapMarker)state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:Math.max(17.5,state.map.getZoom()),duration:450});
+      if(state.mapMarker)state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:Math.max(19.5,state.map.getZoom()),duration:450});
     });
   }
   function openDatabase() {
