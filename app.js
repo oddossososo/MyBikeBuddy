@@ -220,8 +220,7 @@
               marker.setAttribute("aria-label","Your current GPS location");
               state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([longitude,latitude]).addTo(state.map);
               state.map.jumpTo({center:[longitude,latitude],zoom:17.2});
-          if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(latitude,longitude,accuracy,state.mapPoints,false);
-              if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(latitude,longitude,accuracy,state.mapPoints,false);
+          if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(latitude,longitude,accuracy,state.mapPoints,true);
             }else{
               animateMapMarker(latitude,longitude);
             }
