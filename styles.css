@@ -19,3 +19,11 @@
 .north-korea-note{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px;padding:12px 14px;border:1px dashed rgba(165,241,193,.24);border-radius:12px;background:rgba(165,241,193,.05);color:#dff5e5;font-size:12px}
 .north-korea-note span{color:#91aa9a;font-size:10px}[hidden]{display:none!important}
 @media(max-width:560px){.region-controls{grid-template-columns:1fr}.trust-row{flex-wrap:wrap}}
+
+.map-panel{margin:0 0 14px}.map-help{margin:12px 0;color:#8ba295;font-size:11px;line-height:1.5}
+.ride-map{height:340px;min-height:260px;border:1px solid var(--line);border-radius:15px;overflow:hidden;background:#172a25;z-index:0}
+.map-attribution{margin:8px 2px 0;text-align:right;color:#81998a;font-size:9px}
+.map-attribution a{color:#a5f1c1}.map-placeholder{height:100%;display:grid;place-items:center;padding:20px;text-align:center;color:#9aafa4;font-size:12px}
+.leaflet-container{font-family:Manrope,system-ui,sans-serif;background:#172a25}
+.leaflet-control-attribution{font-size:9px!important}
+@media(max-width:560px){.ride-map{height:290px}}
