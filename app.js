@@ -220,12 +220,15 @@
               marker.setAttribute("aria-label","Your current GPS location");
               state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([longitude,latitude]).addTo(state.map);
               state.map.jumpTo({center:[longitude,latitude],zoom:17.2});
-          if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(latitude,longitude,accuracy,state.mapPoints,true);
             }else{
               animateMapMarker(latitude,longitude);
             }
-            $("mapStatus").textContent="Satellite · GPS ±"+Math.round(accuracy)+" m";
-            if(firstFixWatch!==null){
+            if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(latitude,longitude,accuracy,state.mapPoints,true);
+            $("mapStatus").textContent=Number.isFinite(accuracy)&&accuracy<=25
+              ?"Satellite · GPS ±"+Math.round(accuracy)+" m"
+              :"GPS approximate · ±"+Math.round(accuracy||0)+" m · improving…";
+            // Keep sampling until a genuinely accurate fix arrives; don't freeze the first coarse/IP estimate.
+            if(firstFixWatch!==null&&Number.isFinite(accuracy)&&accuracy<=25){
               navigator.geolocation.clearWatch(firstFixWatch);
               firstFixWatch=null;
             }
