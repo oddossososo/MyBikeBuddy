@@ -250,9 +250,16 @@
         if(!window.myBikeBuddyGlobe){$("mapStatus").textContent="3D map library unavailable";return;}
         window.myBikeBuddyGlobe.setVisible(!window.myBikeBuddyGlobe.visible);
       });
-      $("mapZoomIn").addEventListener("click",()=>state.map&&state.map.zoomIn({duration:250}));
-      $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut({duration:250}));
+      $("mapZoomIn").addEventListener("click",()=>{
+        if(window.myBikeBuddyGlobe?.visible){window.myBikeBuddyGlobe.zoomByFactor(.65);return;}
+        if(state.map)state.map.zoomIn({duration:250});
+      });
+      $("mapZoomOut").addEventListener("click",()=>{
+        if(window.myBikeBuddyGlobe?.visible){window.myBikeBuddyGlobe.zoomByFactor(1.55);return;}
+        if(state.map)state.map.zoomOut({duration:250});
+      });
       $("mapRecenter").addEventListener("click",()=>{
+        if(window.myBikeBuddyGlobe?.visible&&window.myBikeBuddyGlobe.recenter){window.myBikeBuddyGlobe.recenter();return;}
         if(state.mapMarker){
           state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:17.2,pitch:58,duration:650});
           if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(state.lastPosition?.latitude,state.lastPosition?.longitude,state.gpsAccuracy,state.mapPoints,false);
@@ -579,6 +586,8 @@
     $("unitSelect").addEventListener("change",event=>{settings.speedUnit=event.target.value;saveSettings();});
     applyRegionSettings();
     initRideMap();
+    // Prefer the 3D globe automatically; the 2D map remains available as a fallback.
+    if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.setVisible(true);
     try { state.db=await openDatabase(); await loadRides(); }
     catch(error) { console.error(error); $("historyList").textContent="This browser does not support local ride history."; }
     if ("serviceWorker" in navigator&&location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Offline setup unavailable",error));
