@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10231f">
+  <meta name="description" content="MyBikeBuddy — a privacy-first cycling speedometer, ride tracker and cycling coach.">
+  <title>MyBikeBuddy — Ride smarter</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="MyBikeBuddy home">
+        <span class="brand-mark" aria-hidden="true">🚴</span>
+        <span><strong>MyBikeBuddy</strong><small>YOUR RIDE. YOUR DATA.</small></span>
+      </a>
+      <div class="top-actions">
+        <span class="privacy-pill"><span class="status-dot"></span> Private by default</span>
+        <button class="icon-button" id="installButton" hidden title="Install MyBikeBuddy" aria-label="Install MyBikeBuddy">↓</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">YOUR PERSONAL CYCLING DASHBOARD</p>
+          <h1>Make every ride<br><span>count.</span></h1>
+          <p class="hero-copy">Live speed, ride stats and a little help from your cycling coach.</p>
+        </div>
+        <div class="hero-orbit" aria-hidden="true"><div class="orbit-ring"></div><div class="orbit-bike">🚲</div><span class="orbit-star star-one">✳</span><span class="orbit-star star-two">✦</span></div>
+      </section>
+
+      <section class="ride-panel panel">
+        <div class="panel-heading">
+          <div><p class="eyebrow">LIVE RIDE</p><h2>Speedometer</h2></div>
+          <span class="live-label" id="rideStatus"><span class="status-dot"></span> Ready</span>
+        </div>
+        <div class="speed-display">
+          <div class="speed-number" id="speedValue">0.0</div>
+          <div class="speed-unit">KM/H</div>
+        </div>
+        <div class="speed-track"><div class="speed-track-fill" id="speedBar"></div></div>
+        <div class="speed-scale"><span>0</span><span>15</span><span>30</span><span>45</span><span>60+</span></div>
+        <div class="ride-actions">
+          <button class="button button-primary" id="startButton"><span>▶</span> Start ride</button>
+          <button class="button button-secondary" id="stopButton" disabled>■ Stop & save</button>
+        </div>
+        <p class="gps-message" id="gpsMessage" role="status">GPS is off. Start a ride to request location access.</p>
+      </section>
+
+      <section class="stats-grid" aria-label="Current ride statistics">
+        <article class="stat-card"><span class="stat-icon">◷</span><span class="stat-label">DURATION</span><strong id="durationValue">00:00</strong><small>Ride time</small></article>
+        <article class="stat-card"><span class="stat-icon">⌁</span><span class="stat-label">DISTANCE</span><strong><span id="distanceValue">0.00</span><em> km</em></strong><small>Total distance</small></article>
+        <article class="stat-card"><span class="stat-icon">↗</span><span class="stat-label">AVG SPEED</span><strong><span id="averageValue">0.0</span><em> km/h</em></strong><small>Since start</small></article>
+        <article class="stat-card"><span class="stat-icon">⚡</span><span class="stat-label">TOP SPEED</span><strong><span id="maxValue">0.0</span><em> km/h</em></strong><small>Ride maximum</small></article>
+      </section>
+
+      <section class="content-grid">
+        <section class="panel history-panel">
+          <div class="panel-heading"><div><p class="eyebrow">YOUR PROGRESS</p><h2>Ride history</h2></div><span class="count-chip" id="rideCount">0 rides</span></div>
+          <div id="historyList" class="history-list"><div class="empty-state"><span>🗺️</span><strong>Your rides will appear here</strong><p>Start and save your first ride to build your history.</p></div></div>
+        </section>
+        <section class="panel coach-panel">
+          <div class="panel-heading"><div><p class="eyebrow">MYBIKEBUDDY AI</p><h2>Ride coach</h2></div><span class="coach-spark">✦</span></div>
+          <div class="coach-intro"><span class="coach-avatar">✳</span><p>Small insights can make your next ride even better.</p></div>
+          <div id="coachInsight" class="coach-insight">Your ride coach will look at your saved rides and share useful patterns here.</div>
+          <button class="button button-secondary button-wide" id="coachButton">Analyse my rides <span>→</span></button>
+          <p class="coach-note">Insights are generated on this device. No ride data is uploaded.</p>
+        </section>
+      </section>
+
+      <section class="panel how-panel">
+        <div class="panel-heading"><div><p class="eyebrow">BUILT FOR THE ROAD</p><h2>Made to ride with you</h2></div></div>
+        <div class="feature-grid">
+          <div class="feature"><span>◎</span><div><strong>GPS tracking</strong><p>Live speed with accuracy and jump filtering.</p></div></div>
+          <div class="feature"><span>▤</span><div><strong>Ride history</strong><p>Your saved rides stay on this device.</p></div></div>
+          <div class="feature"><span>↯</span><div><strong>Works offline</strong><p>Install it and open the app without a connection.</p></div></div>
+        </div>
+      </section>
+      <p class="footer-note">MyBikeBuddy · Ride safe, stay aware, and enjoy the journey.</p>
+    </main>
+  </div>
+  <script src="./app.js" defer></script>
+</body>
+</html>
