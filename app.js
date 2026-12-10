@@ -176,17 +176,16 @@
             minzoom:15,
             filter:["!=",["get","hide_3d"],true],
             paint:{
-              "fill-extrusion-color":[
-                "interpolate",["linear"],["get","render_height"],
-                0,"#d7dce0",30,"#b9c4ce",100,"#8999aa"
-              ],
+              // Use the mapped building colour when available; otherwise use a neutral
+              // architectural tone. OpenMapTiles supplies render_height for OSM footprints.
+              "fill-extrusion-color":["coalesce",["get","colour"],"#c6d0d9"],
               "fill-extrusion-height":[
                 "interpolate",["linear"],["zoom"],
                 15,0,
-                16,["coalesce",["get","render_height"],8]
+                16,["coalesce",["get","render_height"],5]
               ],
               "fill-extrusion-base":["coalesce",["get","render_min_height"],0],
-              "fill-extrusion-opacity":0.92,
+              "fill-extrusion-opacity":0.98,
               "fill-extrusion-vertical-gradient":true
             }
           });
