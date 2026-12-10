@@ -9,6 +9,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Widgets/widgets.css">
+  <script>window.CESIUM_BASE_URL="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/";</script>
 </head>
 <body>
   <div class="app-shell">
@@ -100,8 +102,9 @@
       <section class="panel map-panel" aria-label="Live rider map">
         <div class="panel-heading"><div><p class="eyebrow">LIVE LOCATION</p><h2>Your ride map</h2></div><span class="count-chip" id="mapStatus">Waiting for GPS</span></div>
         <p class="map-help">Live satellite imagery with your GPS marker and animated ride trail. Imagery loads over the internet.</p>
-        <div class="map-tools"><button id="mapZoomOut" type="button" aria-label="Zoom out">−</button><button id="mapZoomIn" type="button" aria-label="Zoom in">+</button><button id="mapRecenter" type="button">Recenter</button><span>SATELLITE · LIVE</span></div>
-        <div id="rideMap" class="ride-map" aria-label="Interactive vector street map with live GPS tracking"></div>
+        <div class="map-tools"><button id="mapZoomOut" type="button" aria-label="Zoom out">−</button><button id="mapZoomIn" type="button" aria-label="Zoom in">+</button><button id="mapRecenter" type="button">Recenter</button><button id="map3dToggle" type="button" aria-pressed="false">3D globe</button><span>SATELLITE · LIVE</span></div>
+        <div id="rideMap" class="ride-map" aria-label="Interactive satellite map with live GPS tracking"></div>
+        <div id="rideGlobe" class="ride-map ride-globe" aria-label="3D satellite globe with live GPS tracking" hidden></div>
         <p class="map-attribution">Satellite imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community</p>
       </section>
 
@@ -142,6 +145,8 @@
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.js" defer></script>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Cesium.js" defer></script>
+  <script src="./globe.js" defer></script>
   <script src="./auth.js" defer></script>
   <script src="./app.js" defer></script>
   <script src="./voice.js" defer></script>
