@@ -9,6 +9,7 @@
   let currentAudioUrl = null;
 
   $("voiceEnabled").checked = settings.enabled !== false;
+  window.myBikeBuddySpeak = speak;
   $("kokoroEndpoint").value = settings.endpoint || "";
   $("kokoroVoice").value = settings.voice || "af_heart";
 
@@ -109,10 +110,11 @@
     const riding = $("startButton").disabled && !$("stopButton").disabled;
     const interval = Number($("voiceInterval").value || 20) * 1000;
     if (!riding || Date.now() - lastAnnouncement < interval) return;
-    const speed = Number($("speedValue").textContent);
-    if (!Number.isFinite(speed) || speed < 1) return;
+    const speed = window.MyBikeBuddy && window.MyBikeBuddy.getSpeed ? window.MyBikeBuddy.getSpeed() : Number($("speedValue").textContent);
+    if (speed === null || !Number.isFinite(speed) || speed < 1) return;
+    const unit = window.MyBikeBuddy && window.MyBikeBuddy.getUnit ? window.MyBikeBuddy.getUnit() : "km/h";
+    const distanceUnit = window.MyBikeBuddy && window.MyBikeBuddy.getDistanceUnit ? window.MyBikeBuddy.getDistanceUnit() : "km";
     lastAnnouncement = Date.now();
-    speak("Speed " + speed.toFixed(1) + " kilometres per hour. Distance " +
-      $("distanceValue").textContent + " kilometres.");
+    speak("Speed " + speed.toFixed(1) + " " + unit + ". Distance " + $("distanceValue").textContent + " " + distanceUnit + ".");
   }, 1000);
 })();
