@@ -150,8 +150,30 @@
       $("mapZoomIn").addEventListener("click",()=>state.map&&state.map.zoomIn({duration:250}));
       $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut({duration:250}));
       $("mapRecenter").addEventListener("click",()=>{
-        if(state.mapMarker)state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:Math.max(19.5,state.map.getZoom()),duration:450});
-        else if(state.lastPosition)state.map.easeTo({center:[state.lastPosition.longitude,state.lastPosition.latitude],zoom:19.5,duration:450});
+        if(state.mapMarker){
+          state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:19.5,duration:450});
+          return;
+        }
+        if(!navigator.geolocation){
+          $("mapStatus").textContent="GPS unavailable";
+          return;
+        }
+        $("mapStatus").textContent="Finding your location…";
+        navigator.geolocation.getCurrentPosition(position=>{
+          const {latitude,longitude,accuracy}=position.coords;
+          state.lastPosition={latitude,longitude,timestamp:position.timestamp||Date.now(),accuracy};
+          state.gpsAccuracy=Number.isFinite(accuracy)?accuracy:null;
+          const marker=document.createElement("div");
+          marker.className="rider-marker";
+          marker.innerHTML='<span class="rider-marker-pulse"></span><span class="rider-marker-icon">🚴</span><span class="rider-marker-label">YOU</span>';
+          marker.setAttribute("aria-label","Your current GPS location");
+          state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([longitude,latitude]).addTo(state.map);
+          state.map.easeTo({center:[longitude,latitude],zoom:19.5,duration:700});
+          $("mapStatus").textContent="Your location · ±"+Math.round(accuracy)+" m";
+        },error=>{
+          const messages={1:"Allow location access to find you.",2:"GPS could not find your position. Try again outdoors.",3:"GPS timed out. Tap Recenter to retry."};
+          $("mapStatus").textContent=messages[error.code]||"Could not get your location";
+        },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
       });
     } catch(error) {
       showMapError(error&&error.message?error.message:String(error));
