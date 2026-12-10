@@ -18,7 +18,7 @@
         <span><strong>MyBikeBuddy</strong><small>YOUR RIDE. YOUR DATA.</small></span>
       </a>
       <div class="top-actions">
-        <span class="privacy-pill"><span class="status-dot"></span> Private by default</span>
+        <span class="privacy-pill"><span class="status-dot"></span> Private by default</span><span class="auth-status" id="authStatus" role="status" data-state="loading">Connecting profile…</span>
         <button class="icon-button" id="installButton" hidden title="Install MyBikeBuddy" aria-label="Install MyBikeBuddy">↓</button>
       </div>
     </header>
@@ -106,6 +106,8 @@
         <p class="map-attribution">Satellite imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community</p>
       </section>
 
+      <section class="panel owner-achievement" id="ownerAchievement" hidden aria-label="Owner achievement"><div class="owner-achievement-icon">🌑</div><div><p class="eyebrow">SHADOW ACHIEVEMENT</p><h2>The Owner</h2><p>MyBikeBuddy founder achievement · exclusive</p></div><span class="owner-achievement-tag">UNLOCKED</span></section>
+
       <section class="stats-grid" aria-label="Current ride statistics">
         <article class="stat-card"><span class="stat-icon">◷</span><span class="stat-label">DURATION</span><strong id="durationValue">00:00</strong><small>Ride time</small></article>
         <article class="stat-card"><span class="stat-icon">⌁</span><span class="stat-label">DISTANCE</span><strong><span id="distanceValue">0.00</span><em id="distanceUnit"> km</em></strong><small>Total distance</small></article>
@@ -139,7 +141,9 @@
     </main>
   </div>
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.js" defer></script>
+  <script src="./auth.js" defer></script>
   <script src="./app.js" defer></script>
   <script src="./voice.js" defer></script>
 </body>
