@@ -44,3 +44,6 @@
 .owner-achievement h2{margin:3px 0;font-size:19px}.owner-achievement p:last-child{margin:4px 0 0;color:#9babb0;font-size:10px}
 .owner-achievement-tag{margin-left:auto;color:#d7c7ff;font:9px 'DM Mono',monospace;letter-spacing:1px}
 @media(max-width:560px){.auth-status{max-width:118px;font-size:8px}.owner-achievement{align-items:flex-start;flex-wrap:wrap}.owner-achievement-tag{margin-left:69px}}
+
+.auth-copy{padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:#20372c;color:#dcefe1;font:9px Manrope,sans-serif;cursor:pointer}.auth-copy:hover{background:#294535}
+@media(max-width:560px){.auth-copy{font-size:8px;padding:7px}}
