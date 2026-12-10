@@ -55,42 +55,77 @@
     const x=Math.sin(dLat/2)**2+Math.cos(toRad(a.latitude))*Math.cos(toRad(b.latitude))*Math.sin(dLon/2)**2;
     return 6371000*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
   }
-  function updateRideMap(latitude,longitude,accuracy) {
-    if(!state.mapReady||!state.map)return;
-    const point=[latitude,longitude];
-    state.mapPoints.push(point);
-    if(state.mapPoints.length>1500)state.mapPoints.shift();
-    if(!state.mapMarker){
-      state.mapMarker=L.marker(point,{icon:L.divIcon({className:"rider-marker-wrap",html:"<span class=\"rider-marker\">🚴</span>",iconSize:[46,46],iconAnchor:[23,23]}),title:"Your live location",alt:"Your location"}).addTo(state.map);
-      state.mapTrack=L.polyline(state.mapPoints,{color:"#a5f1c1",weight:5,opacity:.9,lineCap:"round",lineJoin:"round"}).addTo(state.map);
-      state.mapAccuracyCircle=L.circle(point,{radius:Math.max(accuracy||15,5),color:"#42d99a",weight:1,fillColor:"#42d99a",fillOpacity:.10}).addTo(state.map);
-      state.map.setView(point,18);
-    } else {
-      state.mapMarker.setLatLng(point);
-      state.mapTrack.setLatLngs(state.mapPoints);
-      if(state.mapAccuracyCircle)state.mapAccuracyCircle.setLatLng(point).setRadius(Math.max(accuracy||15,5));
-      state.map.panTo(point,{animate:true,duration:.45});
+  function makeAccuracyGeoJSON(latitude,longitude,radius) {
+    const coords=[];
+    const earth=6378137,lat1=latitude*Math.PI/180,lon1=longitude*Math.PI/180,angular=Math.max(5,radius)/earth;
+    for(let i=0;i<=48;i++){
+      const bearing=2*Math.PI*i/48;
+      const lat2=Math.asin(Math.sin(lat1)*Math.cos(angular)+Math.cos(lat1)*Math.sin(angular)*Math.cos(bearing));
+      const lon2=lon1+Math.atan2(Math.sin(bearing)*Math.sin(angular)*Math.cos(lat1),Math.cos(angular)-Math.sin(lat1)*Math.sin(lat2));
+      coords.push([lon2*180/Math.PI,lat2*180/Math.PI]);
     }
+    return {type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[coords]}};
+  }
+  function refreshRideMapLayers() {
+    if(!state.mapReady||!state.map)return;
+    const latest=state.mapPoints[state.mapPoints.length-1];
+    const route=state.map.getSource("ride-route");
+    if(route)route.setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:state.mapPoints.map(p=>[p[1],p[0]])}});
+    const area=state.map.getSource("gps-accuracy");
+    if(area&&latest)area.setData(makeAccuracyGeoJSON(latest[0],latest[1],state.gpsAccuracy||15));
+    if(latest&&!state.mapMarker){
+      const marker=document.createElement("div");
+      marker.className="rider-marker";marker.textContent="🚴";marker.setAttribute("aria-label","Your live location");
+      state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([latest[1],latest[0]]).addTo(state.map);
+      state.map.easeTo({center:[latest[1],latest[0]],zoom:17.5,duration:900});
+    } else if(latest&&state.mapMarker){
+      state.mapMarker.setLngLat([latest[1],latest[0]]);
+      state.map.easeTo({center:[latest[1],latest[0]],duration:450});
+    }
+  }
+  function updateRideMap(latitude,longitude,accuracy) {
+    state.mapPoints.push([latitude,longitude]);
+    if(state.mapPoints.length>1500)state.mapPoints.shift();
+    state.gpsAccuracy=accuracy;
+    refreshRideMapLayers();
     $("mapStatus").textContent=accuracy==null?"GPS position":"GPS · ±"+Math.round(accuracy)+" m";
   }
   function initRideMap() {
     const el=$("rideMap");
     if(!el)return;
-    if(!window.L){
+    if(!window.maplibregl){
       $("mapStatus").textContent="Map library unavailable";
       el.innerHTML='<div class="map-placeholder">Street map unavailable. GPS ride tracking can still work.</div>';
       return;
     }
-    state.map=L.map(el,{zoomControl:true,scrollWheelZoom:true,preferCanvas:true}).setView([0,0],2);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
-      minZoom:2,maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
-    }).addTo(state.map);
-    state.mapReady=true;
-    $("mapStatus").textContent="Street map · waiting for GPS";
-    $("mapZoomIn").addEventListener("click",()=>state.map&&state.map.zoomIn());
-    $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut());
-    $("mapRecenter").addEventListener("click",()=>{if(state.mapMarker)state.map.setView(state.mapMarker.getLatLng(),Math.max(18,state.map.getZoom()));});
-    window.setTimeout(()=>state.map&&state.map.invalidateSize(),180);
+    state.map=new maplibregl.Map({
+      container:el,
+      style:"https://tiles.openfreemap.org/styles/liberty",
+      center:[0,0],zoom:2,
+      attributionControl:true,
+      pitchWithRotate:false,
+      dragRotate:false
+    });
+    state.map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");
+    state.map.on("load",()=>{
+      state.map.addSource("ride-route",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}}});
+      state.map.addLayer({id:"ride-route-casing",type:"line",source:"ride-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#10231f","line-width":9,"line-opacity":.7}});
+      state.map.addLayer({id:"ride-route-line",type:"line",source:"ride-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#24b878","line-width":5,"line-opacity":.95}});
+      state.map.addSource("gps-accuracy",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}}});
+      state.map.addLayer({id:"gps-accuracy-fill",type:"fill",source:"gps-accuracy",paint:{"fill-color":"#42d99a","fill-opacity":.12}});
+      state.map.addLayer({id:"gps-accuracy-outline",type:"line",source:"gps-accuracy",paint:{"line-color":"#24b878","line-width":1.5,"line-opacity":.65}});
+      state.mapReady=true;
+      $("mapStatus").textContent="Street map · waiting for GPS";
+      refreshRideMapLayers();
+    });
+    state.map.on("error",event=>{
+      if(event&&event.error)console.warn("Map service:",event.error.message);
+    });
+    $("mapZoomIn").addEventListener("click",()=>state.map&&state.map.zoomIn({duration:250}));
+    $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut({duration:250}));
+    $("mapRecenter").addEventListener("click",()=>{
+      if(state.mapMarker)state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:Math.max(17.5,state.map.getZoom()),duration:450});
+    });
   }
   function openDatabase() {
     return new Promise((resolve,reject)=>{
@@ -227,7 +262,7 @@
     if (state.active) return;
     if (!("geolocation" in navigator)) { setStatus("Unavailable","This browser does not support GPS location."); setTrust("error","GPS unavailable"); return; }
     if (!window.isSecureContext) { setStatus("Secure connection needed","GPS requires HTTPS or localhost. Open the GitHub Pages HTTPS site."); setTrust("error","HTTPS needed"); return; }
-    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastFixAt=0; state.mapPoints=[]; if(state.mapTrack)state.mapTrack.setLatLngs([]); if(state.mapMarker){state.map.removeLayer(state.mapMarker);state.mapMarker=null;} if(state.mapAccuracyCircle){state.map.removeLayer(state.mapAccuracyCircle);state.mapAccuracyCircle=null;}
+    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastFixAt=0; state.mapPoints=[]; if(state.mapMarker){state.mapMarker.remove();state.mapMarker=null;} if(state.map&&state.map.getSource("ride-route"))state.map.getSource("ride-route").setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}}); if(state.map&&state.map.getSource("gps-accuracy"))state.map.getSource("gps-accuracy").setData({type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}});
     state.gpsAccuracy=null; state.speedSamples=[]; state.speedKmh=null; state.distanceM=0; state.maxKmh=0; state.elapsedBeforePause=0;
     $("startButton").disabled=true; $("stopButton").disabled=false;
     setTrust("waiting","GPS waiting"); setStatus("GPS starting","Waiting for GPS… keep your phone secured and stay aware of traffic.");
