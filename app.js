@@ -161,6 +161,36 @@
       if (state.map.dragRotate) state.map.dragRotate.enable();
       state.map.on("load",()=>{
         styleLoaded=true;
+        // OpenStreetMap vector footprints provide real building outlines and height attributes.
+        if(!state.map.getSource("openfreemap-buildings")){
+          state.map.addSource("openfreemap-buildings",{
+            type:"vector",
+            url:"https://tiles.openfreemap.org/planet",
+            attribution:"© OpenStreetMap contributors"
+          });
+          state.map.addLayer({
+            id:"3d-buildings",
+            type:"fill-extrusion",
+            source:"openfreemap-buildings",
+            "source-layer":"building",
+            minzoom:15,
+            filter:["!=",["get","hide_3d"],true],
+            paint:{
+              "fill-extrusion-color":[
+                "interpolate",["linear"],["get","render_height"],
+                0,"#d7dce0",30,"#b9c4ce",100,"#8999aa"
+              ],
+              "fill-extrusion-height":[
+                "interpolate",["linear"],["zoom"],
+                15,0,
+                16,["coalesce",["get","render_height"],8]
+              ],
+              "fill-extrusion-base":["coalesce",["get","render_min_height"],0],
+              "fill-extrusion-opacity":0.92,
+              "fill-extrusion-vertical-gradient":true
+            }
+          });
+        }
         if(!state.map.getSource("ride-route")){
           state.map.addSource("ride-route",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}}});
           state.map.addLayer({id:"ride-route-casing",type:"line",source:"ride-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#10231f","line-width":9,"line-opacity":.7}});
