@@ -99,6 +99,13 @@
         <div class="north-korea-note" id="northKoreaEasterEgg" hidden>🇰🇵 <strong>Please don't nuke us 🥺</strong> <span>Offline-friendly mode is on. GPS still needs a working device signal.</span></div>
       </section>
 
+      <section class="panel map-panel" aria-label="Live rider map">
+        <div class="panel-heading"><div><p class="eyebrow">LIVE LOCATION</p><h2>Your ride map</h2></div><span class="count-chip" id="mapStatus">Waiting for GPS</span></div>
+        <p class="map-help">Your marker follows your GPS position and the map scrolls with you. Location stays on this device.</p>
+        <div id="rideMap" class="ride-map" role="img" aria-label="Map showing your current ride location"></div>
+        <p class="map-attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></p>
+      </section>
+
       <section class="stats-grid" aria-label="Current ride statistics">
         <article class="stat-card"><span class="stat-icon">◷</span><span class="stat-label">DURATION</span><strong id="durationValue">00:00</strong><small>Ride time</small></article>
         <article class="stat-card"><span class="stat-icon">⌁</span><span class="stat-label">DISTANCE</span><strong><span id="distanceValue">0.00</span><em id="distanceUnit"> km</em></strong><small>Total distance</small></article>
@@ -131,6 +138,8 @@
       <p class="footer-note">MyBikeBuddy · Ride safe, stay aware, and enjoy the journey.</p>
     </main>
   </div>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <script src="./app.js" defer></script>
   <script src="./voice.js" defer></script>
 </body>
