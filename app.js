@@ -4,10 +4,12 @@
   const DB_NAME = "mybikebuddy", DB_VERSION = 1, STORE = "rides";
   const FILTER_SIZE = 3, MAX_ACCURACY_METRES = 60, MAX_PLAUSIBLE_SPEED_MPS = 45;
   const SETTINGS_KEY = "mybikebuddy-region-v1";
-  const settings = { countryOverride: "KP", speedUnit: "km/h", offlineMode: true, NorthKoreaEasterEgg: true };
+  const settings = { countryOverride: null, speedUnit: "auto", offlineMode: true };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")); } catch {}
+  if (settings.countryOverride === "KP") settings.countryOverride = null;
+  delete settings.NorthKoreaEasterEgg;
   const MPH_COUNTRIES = new Set(["US", "GB", "LR"]);
-  const COUNTRY_NAMES = { KP:"North Korea", AU:"Australia", US:"United States", GB:"United Kingdom", CA:"Canada", NZ:"New Zealand", IE:"Ireland", LR:"Liberia" };
+  const COUNTRY_NAMES = { AU:"Australia", US:"United States", GB:"United Kingdom", CA:"Canada", NZ:"New Zealand", IE:"Ireland", LR:"Liberia" };
   const state = {
     active:false, watchId:null, startedAt:0, elapsedBeforePause:0, lastPosition:null,
     lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0,
@@ -38,9 +40,8 @@
     $("unitSelect").value = settings.speedUnit;
     $("regionBadge").textContent = code + " · " + unit;
     $("regionNote").textContent = settings.countryOverride
-      ? "Simulator override: " + (COUNTRY_NAMES[code] || code) + ". Device GPS location is not changed."
-      : "Region preference: " + (COUNTRY_NAMES[code] || code) + ". Based on device language/region, not GPS.";
-    $("northKoreaEasterEgg").hidden = !(code === "KP" && settings.NorthKoreaEasterEgg);
+      ? "Manual region: " + (COUNTRY_NAMES[code] || code) + ". GPS location is not changed."
+      : "Automatic region: " + (COUNTRY_NAMES[code] || code) + ". Based on device language/region, not GPS.";
     $("speedUnit").textContent = unit.toUpperCase();
     $("distanceUnit").textContent = " " + distanceUnitLabel();
     $("averageUnit").textContent = " " + unit;
