@@ -34,7 +34,10 @@
       if (endpoint) {
         const url = new URL(endpoint);
         if (url.protocol !== "https:") throw new Error("Kokoro endpoint must use HTTPS.");
-        status.textContent = "Generating Kokoro speech…";
+        // Accept a server root, /v1 base URL, or full speech endpoint.
+        if (url.pathname === "/" || url.pathname === "") url.pathname = "/v1/audio/speech";
+        else if (url.pathname.replace(/\/$/, "").endsWith("/v1")) url.pathname = url.pathname.replace(/\/$/, "") + "/audio/speech";
+        status.textContent = "Connecting to Kokoro…";
         const response = await fetch(url.href, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -45,9 +48,18 @@
             response_format: "mp3"
           })
         });
-        if (!response.ok) throw new Error("Kokoro returned HTTP " + response.status + ".");
+        if (!response.ok) {
+          let detail = "";
+          try {
+            const body = await response.json();
+            detail = body.detail || body.error?.message || body.message || "";
+          } catch {}
+          throw new Error("Kokoro HTTP " + response.status + (detail ? ": " + String(detail).slice(0, 180) : "."));
+        }
         const blob = await response.blob();
-        if (!blob.type.startsWith("audio/")) throw new Error("The endpoint did not return audio.");
+        if (blob.size < 100 || blob.type.includes("json") || blob.type.startsWith("text/")) {
+          throw new Error("Kokoro returned a non-audio response (" + (blob.type || "unknown content type") + "). Check the endpoint URL.");
+        }
         if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
         currentAudioUrl = URL.createObjectURL(blob);
         const audio = new Audio(currentAudioUrl);
@@ -63,10 +75,11 @@
         status.textContent = "Device voice ready.";
       }
     } catch (error) {
-      status.textContent = error.message + " Trying device voice…";
+      const kokoroError = error.message;
+      status.textContent = kokoroError + " Trying device voice…";
       try {
         await deviceSpeak(text);
-        status.textContent = "Device voice ready (Kokoro unavailable).";
+        status.textContent = "Device voice fallback is working. Kokoro issue: " + kokoroError;
       } catch (fallbackError) {
         status.textContent = fallbackError.message;
       }
