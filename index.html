@@ -48,7 +48,8 @@
           <button class="button button-primary" id="startButton"><span>▶</span> Start ride</button>
           <button class="button button-secondary" id="stopButton" disabled>■ Stop & save</button>
         </div>
-        <div class="trust-row"><span class="trust-badge trust-waiting" id="gpsTrustBadge">GPS waiting</span><span class="gps-accuracy" id="gpsAccuracy">Accuracy —</span></div>
+        <div class="trust-row"><span class="trust-badge trust-waiting" id="gpsTrustBadge">Searching…</span><span class="gps-accuracy" id="gpsAccuracy">Accuracy —</span><span class="wake-status" id="wakeLockStatus">Screen lock: off</span></div>
+        <div class="ride-actions ride-recovery"><button class="button button-secondary" id="retryGpsButton" type="button" hidden>Retry GPS</button></div>
         <p class="gps-message" id="gpsMessage" role="status">GPS is off. Start a ride to request location access.</p>
       </section>
 
