@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null;
+  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[];
   const el=()=>document.getElementById("rideGlobe");
   function status(message){const node=document.getElementById("mapStatus");if(node)node.textContent=message;}
   function init(){
@@ -37,8 +37,9 @@
     }catch(error){console.error("MyBikeBuddy 3D map:",error);status("3D map failed · using 2D map");return false;}
   }
   function update(latitude,longitude,accuracy,points,follow=true){
-    if(!viewer||!Number.isFinite(latitude)||!Number.isFinite(longitude))return;
-    lastPosition={latitude,longitude};
+    if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return;
+    lastPosition={latitude,longitude};lastAccuracy=accuracy;lastPoints=Array.isArray(points)?points.slice(-1500):[];
+    if(!viewer)return;
     const position=Cesium.Cartesian3.fromDegrees(longitude,latitude,12);
     marker.position=position;
     const coords=(points||[]).map(p=>Cesium.Cartesian3.fromDegrees(p[1],p[0],8));
@@ -72,7 +73,7 @@
     if(visible){
       if(!viewer)init();
       if(viewer){
-        requestAnimationFrame(()=>{viewer.resize();if(lastPosition)update(lastPosition.latitude,lastPosition.longitude,null,[],false);});
+        requestAnimationFrame(()=>{viewer.resize();if(lastPosition)update(lastPosition.latitude,lastPosition.longitude,lastAccuracy,lastPoints,false);});
         status("3D globe · satellite imagery");
       }
     }else{
@@ -82,5 +83,5 @@
     }
   }
   window.myBikeBuddyGlobe={init,update,setVisible,get visible(){return visible;}};
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+  // Create the heavy Cesium viewer only when the rider opens 3D mode.
 })();
