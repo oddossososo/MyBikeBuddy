@@ -11,7 +11,7 @@
   const state = {
     active:false, watchId:null, startedAt:0, elapsedBeforePause:0, lastPosition:null,
     lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0,
-    maxKmh:0, timerId:null, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapAccuracyCircle:null, mapPoints:[], mapReady:false
+    maxKmh:0, timerId:null, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapAccuracyCircle:null, mapPoints:[], mapReady:false, mapAnimationFrame:null, gaugeAnimationFrame:null, gaugeWidth:0
   };
   function deviceCountry() {
     const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
@@ -73,21 +73,48 @@
     if(route)route.setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:state.mapPoints.map(p=>[p[1],p[0]])}});
     const area=state.map.getSource("gps-accuracy");
     if(area&&latest)area.setData(makeAccuracyGeoJSON(latest[0],latest[1],state.gpsAccuracy||15));
-    if(latest&&!state.mapMarker){
-      const marker=document.createElement("div");
-      marker.className="rider-marker";marker.innerHTML='<span class="rider-marker-pulse"></span><span class="rider-marker-icon">🚴</span><span class="rider-marker-label">YOU</span>';marker.setAttribute("aria-label","Your live GPS location");
-      state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([latest[1],latest[0]]).addTo(state.map);
-      state.map.easeTo({center:[latest[1],latest[0]],zoom:17.2,duration:900});
-    } else if(latest&&state.mapMarker){
-      state.mapMarker.setLngLat([latest[1],latest[0]]);
-      state.map.easeTo({center:[latest[1],latest[0]],duration:450});
+  }
+  function animateMapMarker(latitude,longitude) {
+    if(!state.mapReady||!state.map)return;
+    if(state.mapAnimationFrame!==null)cancelAnimationFrame(state.mapAnimationFrame);
+    if(!state.mapMarker){
+      const el=document.createElement("div");
+      el.className="rider-marker";
+      el.innerHTML='<span class="rider-marker-pulse"></span><span class="rider-marker-icon">🚴</span><span class="rider-marker-label">YOU</span>';
+      el.setAttribute("aria-label","Your live GPS location");
+      state.mapMarker=new maplibregl.Marker({element:el,anchor:"center"}).setLngLat([longitude,latitude]).addTo(state.map);
+      state.map.jumpTo({center:[longitude,latitude],zoom:17.2});
+      return;
     }
+    const from=state.mapMarker.getLngLat(),to={lng:longitude,lat:latitude};
+    const distance=Math.hypot((to.lng-from.lng)*Math.cos(to.lat*Math.PI/180),to.lat-from.lat);
+    const duration=Math.max(350,Math.min(1200,500+distance*90000));
+    const started=performance.now();
+    const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+    const frame=now=>{
+      const t=Math.min(1,(now-started)/duration),k=ease(t);
+      const lng=from.lng+(to.lng-from.lng)*k,lat=from.lat+(to.lat-from.lat)*k;
+      state.mapMarker.setLngLat([lng,lat]);
+      const coords=state.mapPoints.map(p=>[p[1],p[0]]);
+      if(coords.length)coords[coords.length-1]=[lng,lat];
+      const source=state.map.getSource("ride-route");
+      if(source)source.setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coords}});
+      state.map.jumpTo({center:[lng,lat]});
+      if(t<1)state.mapAnimationFrame=requestAnimationFrame(frame);
+      else state.mapAnimationFrame=null;
+    };
+    state.mapAnimationFrame=requestAnimationFrame(frame);
   }
   function updateRideMap(latitude,longitude,accuracy) {
-    state.mapPoints.push([latitude,longitude]);
-    if(state.mapPoints.length>1500)state.mapPoints.shift();
+    const previous=state.mapPoints[state.mapPoints.length-1];
+    if(!previous||previous[0]!==latitude||previous[1]!==longitude){
+      state.mapPoints.push([latitude,longitude]);
+      if(state.mapPoints.length>1500)state.mapPoints.shift();
+    }
     state.gpsAccuracy=accuracy;
-    refreshRideMapLayers();
+    animateMapMarker(latitude,longitude);
+    const area=state.map&&state.map.getSource("gps-accuracy");
+    if(area)area.setData(makeAccuracyGeoJSON(latitude,longitude,accuracy||15));
     $("mapStatus").textContent=accuracy==null?"GPS position":"GPS · ±"+Math.round(accuracy)+" m";
   }
   function initRideMap() {
@@ -110,7 +137,9 @@
         container:el,
         style:satelliteStyle,
         center:[138.6007,-34.9285],
-        zoom:4,
+        zoom:16,
+        minZoom:3,
+        maxZoom:18,
         attributionControl:true,
         pitchWithRotate:false,
         dragRotate:false,
@@ -146,9 +175,9 @@
               marker.innerHTML='<span class="rider-marker-pulse"></span><span class="rider-marker-icon">🚴</span><span class="rider-marker-label">YOU</span>';
               marker.setAttribute("aria-label","Your current GPS location");
               state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([longitude,latitude]).addTo(state.map);
-              state.map.easeTo({center:[longitude,latitude],zoom:17.2,duration:900});
+              state.map.jumpTo({center:[longitude,latitude],zoom:17.2});
             }else{
-              state.mapMarker.setLngLat([longitude,latitude]);
+              animateMapMarker(latitude,longitude);
             }
             $("mapStatus").textContent="Satellite · GPS ±"+Math.round(accuracy)+" m";
             if(firstFixWatch!==null){
@@ -192,7 +221,7 @@
           marker.innerHTML='<span class="rider-marker-pulse"></span><span class="rider-marker-icon">🚴</span><span class="rider-marker-label">YOU</span>';
           marker.setAttribute("aria-label","Your current GPS location");
           state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([longitude,latitude]).addTo(state.map);
-          state.map.easeTo({center:[longitude,latitude],zoom:17.2,duration:700});
+          state.map.jumpTo({center:[longitude,latitude],zoom:17.2});
           $("mapStatus").textContent="Your location · ±"+Math.round(accuracy)+" m";
         },error=>{
           const messages={1:"Allow location access to find you.",2:"GPS could not find your position. Try again outdoors.",3:"GPS timed out. Tap Recenter to retry."};
@@ -259,7 +288,17 @@
     $("distanceValue").textContent=shownDistance(state.distanceM).toFixed(2);
     $("averageValue").textContent=shownSpeed(averageKmh).toFixed(1);
     $("maxValue").textContent=shownSpeed(state.maxKmh).toFixed(1);
-    $("speedBar").style.width=Math.min(100,(state.speedKmh||0)/60*100)+"%";
+    const targetGauge=Math.min(100,(state.speedKmh||0)/60*100);
+    if(state.gaugeAnimationFrame!==null)cancelAnimationFrame(state.gaugeAnimationFrame);
+    const gaugeStart=state.gaugeWidth,gaugeDelta=targetGauge-gaugeStart,gaugeAt=performance.now();
+    const animateGauge=now=>{
+      const t=Math.min(1,(now-gaugeAt)/220),eased=1-Math.pow(1-t,3);
+      state.gaugeWidth=gaugeStart+gaugeDelta*eased;
+      $("speedBar").style.width=state.gaugeWidth+"%";
+      if(t<1)state.gaugeAnimationFrame=requestAnimationFrame(animateGauge);
+      else state.gaugeAnimationFrame=null;
+    };
+    state.gaugeAnimationFrame=requestAnimationFrame(animateGauge);
     $("gpsAccuracy").textContent=state.gpsAccuracy===null?"Accuracy —":"Accuracy "+Math.round(state.gpsAccuracy)+" m";
   }
   function setStatus(label,message) {
