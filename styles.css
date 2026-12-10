@@ -44,3 +44,9 @@
 .owner-achievement h2{margin:3px 0;font-size:19px}.owner-achievement p:last-child{margin:4px 0 0;color:#9babb0;font-size:10px}
 .owner-achievement-tag{margin-left:auto;color:#d7c7ff;font:9px 'DM Mono',monospace;letter-spacing:1px}
 @media(max-width:560px){.auth-status{max-width:118px;font-size:8px}.owner-achievement{align-items:flex-start;flex-wrap:wrap}.owner-achievement-tag{margin-left:69px}}
+
+.wake-status{font:10px 'DM Mono',monospace;color:#8fa99a}
+.ride-recovery{margin-top:10px}
+.ride-actions .button{min-height:48px}
+.ride-recovery .button{min-height:48px}
+@media(max-width:560px){.trust-row{gap:8px}.wake-status{width:100%;text-align:center}}
