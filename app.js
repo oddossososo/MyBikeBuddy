@@ -81,7 +81,7 @@
       el.innerHTML='<div class="map-placeholder">Street map unavailable. GPS ride tracking can still work.</div>';
       return;
     }
-    state.map=L.map(el,{zoomControl:true,scrollWheelZoom:true,preferCanvas:true}).setView([-34.9285,138.6007],13);
+    state.map=L.map(el,{zoomControl:true,scrollWheelZoom:true,preferCanvas:true}).setView([0,0],2);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
       minZoom:2,maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
     }).addTo(state.map);
