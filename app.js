@@ -99,9 +99,8 @@
       return;
     }
 
-    const primaryStyle="https://tiles.openfreemap.org/styles/liberty";
-    const fallbackStyle="https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json";
-    let fallbackUsed=false, styleLoaded=false;
+    const satelliteStyle={version:8,sources:{imagery:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,attribution:"Imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community"}},layers:[{id:"satellite-imagery",type:"raster",source:"imagery"}]};
+    let styleLoaded=false;
     const showMapError=message=>{
       $("mapStatus").textContent="Map loading issue";
       console.warn("MyBikeBuddy map:",message);
@@ -109,7 +108,7 @@
     try {
       state.map=new maplibregl.Map({
         container:el,
-        style:primaryStyle,
+        style:satelliteStyle,
         center:[138.6007,-34.9285],
         zoom:4,
         attributionControl:true,
@@ -131,11 +130,14 @@
         state.mapReady=true;
         $("mapStatus").textContent="Street map · waiting for GPS";
         requestAnimationFrame(()=>{state.map.resize();refreshRideMapLayers();});
-        // Centre on the rider automatically instead of leaving the Australia-wide default view.
+        // watchPosition retries transient GPS failures and stops after the first good fix.
         if(navigator.geolocation){
-          navigator.geolocation.getCurrentPosition(position=>{
+          $("mapStatus").textContent="Satellite view · finding GPS…";
+          let firstFixWatch=null;
+          firstFixWatch=navigator.geolocation.watchPosition(position=>{
             if(!state.map||!state.mapReady)return;
             const {latitude,longitude,accuracy}=position.coords;
+            if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return;
             state.lastPosition={latitude,longitude,timestamp:position.timestamp||Date.now(),accuracy};
             state.gpsAccuracy=Number.isFinite(accuracy)?accuracy:null;
             if(!state.mapMarker){
@@ -144,13 +146,19 @@
               marker.innerHTML='<span class="rider-marker-pulse"></span><span class="rider-marker-icon">🚴</span><span class="rider-marker-label">YOU</span>';
               marker.setAttribute("aria-label","Your current GPS location");
               state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([longitude,latitude]).addTo(state.map);
+              state.map.easeTo({center:[longitude,latitude],zoom:17.2,duration:900});
+            }else{
+              state.mapMarker.setLngLat([longitude,latitude]);
             }
-            state.map.easeTo({center:[longitude,latitude],zoom:17.2,duration:900});
-            $("mapStatus").textContent="Your location · ±"+Math.round(accuracy)+" m";
+            $("mapStatus").textContent="Satellite · GPS ±"+Math.round(accuracy)+" m";
+            if(firstFixWatch!==null){
+              navigator.geolocation.clearWatch(firstFixWatch);
+              firstFixWatch=null;
+            }
           },error=>{
-            const messages={1:"Allow location access, then tap Recenter.",2:"GPS could not find your position. Try outdoors.",3:"GPS timed out. Tap Recenter to retry."};
+            const messages={1:"Location blocked · allow it, then tap Recenter.",2:"GPS signal unavailable · try outdoors.",3:"GPS is taking a while · tap Recenter to retry."};
             $("mapStatus").textContent=messages[error.code]||"Waiting for GPS";
-          },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+          },{enableHighAccuracy:true,maximumAge:15000,timeout:30000});
         }else{
           $("mapStatus").textContent="GPS unavailable · tap Recenter";
         }
@@ -163,13 +171,6 @@
       document.addEventListener("visibilitychange",()=>{
         if(!document.hidden&&state.map)requestAnimationFrame(()=>state.map.resize());
       });
-      window.setTimeout(()=>{
-        if(!styleLoaded&&!fallbackUsed&&state.map){
-          fallbackUsed=true;
-          $("mapStatus").textContent="Trying backup map…";
-          state.map.setStyle(fallbackStyle);
-        }
-      },9000);
       $("mapZoomIn").addEventListener("click",()=>state.map&&state.map.zoomIn({duration:250}));
       $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut({duration:250}));
       $("mapRecenter").addEventListener("click",()=>{
