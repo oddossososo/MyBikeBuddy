@@ -5,14 +5,21 @@ A privacy-first cycling companion built with vanilla HTML, CSS and JavaScript. D
 ## Features
 
 1. **Live GPS speedometer** — uses the browser Geolocation API.
-2. **Rolling speed filter** — smooths noisy readings and ignores implausible GPS jumps.
+2. **GPS trust and speed validation** — median smoothing, movement-derived fallback when device speed is zero/null, GPS jump checks, and stale-reading detection.
 3. **Ride distance and timer** — estimates distance from accepted GPS positions and tracks elapsed time.
 4. **Average and maximum speed** — live ride statistics.
 5. **Local ride history** — stores completed rides in IndexedDB; individual rides can be deleted.
 6. **Installable PWA** — manifest, service worker and offline app shell.
 7. **Ride coach** — analyses saved ride statistics locally, including totals, longest ride, highest speed and trends.
 8. **Hands-free voice assistant** — announces ride stats and reads coach insights aloud.
-9. **Kokoro-82M support** — optional OpenAI-compatible Kokoro / fastkokoro endpoint, with built-in browser speech as a fallback.
+9. **Coach Kokoro** — optional Kokoro-82M / fastkokoro speech endpoint, with built-in device speech fallback. Kokoro endpoint speech requires internet access.
+
+## Regional settings
+
+- Country can use the device language region or a simulator override.
+- Speed defaults can be automatic by region, with manual km/h or mph selection.
+- Ride data remains stored in canonical metric units and is converted for display.
+- The North Korea easter egg is a country simulator label; it does not change device location or guarantee connectivity.
 
 ## Run locally
 
