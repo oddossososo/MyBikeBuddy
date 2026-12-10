@@ -5,3 +5,17 @@
 @media(max-width:420px){.privacy-pill{font-size:0;padding:9px}.privacy-pill .status-dot{width:8px;height:8px}.hero-orbit{width:120px;margin-right:0;transform:scale(.7);transform-origin:center right}.hero h1{font-size:39px}.speed-number{letter-spacing:-6px}.ride-actions{flex-direction:column}.ride-actions .button{width:100%}.panel{padding:17px}.stat-card{padding:15px}.stat-card strong{font-size:22px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 .voice-panel{margin:0 0 14px}.voice-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}.voice-toggle{display:flex;align-items:center;gap:9px;color:#dcefe1;font-size:12px;font-weight:700;margin-right:auto}.voice-toggle input{accent-color:#a5f1c1;width:17px;height:17px}.voice-controls label:not(.voice-toggle){color:#8ba295;font-size:11px}.voice-controls select,.voice-settings input,.voice-settings select{min-height:39px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:#0e1c17;color:var(--text);font:11px Manrope,sans-serif}.voice-controls .button{min-height:39px;padding:0 13px}.voice-settings{margin-top:15px;padding-top:13px;border-top:1px solid var(--line);color:#b9d0c2;font-size:11px}.voice-settings summary{cursor:pointer;color:var(--green);font-weight:800}.voice-settings p{color:#81998a;line-height:1.6}.voice-settings input{width:100%;margin:4px 0 12px}.voice-settings label{display:block;margin:3px 0 6px}.voice-settings select{margin-right:8px}.voice-settings .button{min-height:37px;margin-top:10px}
+
+.settings-panel{margin:0 0 14px}.region-controls{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.region-controls label{display:flex;flex-direction:column;gap:7px;color:#8ba295;font-size:11px;font-weight:700}
+.region-controls select{min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#0e1c17;color:var(--text);font:12px Manrope,sans-serif}
+.region-controls select:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.trust-row{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px}
+.trust-badge{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;padding:6px 10px;font:10px 'DM Mono',monospace}
+.trust-good{color:#a5f1c1;background:rgba(80,190,120,.1);border-color:rgba(165,241,193,.25)}
+.trust-uncertain,.trust-waiting{color:#ffcf8b;background:rgba(255,189,120,.08);border-color:rgba(255,189,120,.2)}
+.trust-error{color:#ff9b9b;background:rgba(255,100,100,.08);border-color:rgba(255,100,100,.2)}
+.gps-accuracy{color:#81998a;font:10px 'DM Mono',monospace}
+.north-korea-note{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px;padding:12px 14px;border:1px dashed rgba(165,241,193,.24);border-radius:12px;background:rgba(165,241,193,.05);color:#dff5e5;font-size:12px}
+.north-korea-note span{color:#91aa9a;font-size:10px}[hidden]{display:none!important}
+@media(max-width:560px){.region-controls{grid-template-columns:1fr}.trust-row{flex-wrap:wrap}}
