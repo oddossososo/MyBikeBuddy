@@ -2,7 +2,11 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const DB_NAME = "mybikebuddy", DB_VERSION = 1, STORE = "rides";
-  const FILTER_SIZE = 3, MAX_ACCURACY_METRES = 60, MAX_PLAUSIBLE_SPEED_MPS = 45;
+  const FILTER_SIZE = 3;
+  // Reject low-quality fixes, >90 km/h cycling speeds, and >25 km/h/s jumps.
+  const MAX_ACCURACY_METRES = 25, MAX_PLAUSIBLE_SPEED_MPS = 25;
+  const MAX_ACCEL_MPS2 = 25 / 3.6, STATIONARY_SPEED_MPS = 1.8 / 3.6;
+  const EMA_ALPHA = 0.5, ALTITUDE_ALPHA = 0.25, ALTITUDE_NOISE_METRES = 2;
   const SETTINGS_KEY = "mybikebuddy-region-v1";
   const settings = { countryOverride: null, speedUnit: "auto", offlineMode: true };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")); } catch {}
@@ -11,9 +15,11 @@
   const MPH_COUNTRIES = new Set(["US", "GB", "LR"]);
   const COUNTRY_NAMES = { AU:"Australia", US:"United States", GB:"United Kingdom", CA:"Canada", NZ:"New Zealand", IE:"Ireland", LR:"Liberia" };
   const state = {
-    active:false, watchId:null, startedAt:0, elapsedBeforePause:0, lastPosition:null,
-    lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0,
-    maxKmh:0, timerId:null, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapAccuracyCircle:null, mapPoints:[], mapReady:false, mapAnimationFrame:null, gaugeAnimationFrame:null, gaugeWidth:0
+    active:false, watchId:null, gpsRetryTimer:null, gpsRetryCount:0, gpsPermissionBlocked:false,
+    wakeLock:null, startedAt:0, elapsedBeforePause:0, lastPosition:null, lastAcceptedSpeedMps:null,
+    lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0, maxKmh:0,
+    elevationGainM:0, elevationLossM:0, filteredAltitude:null, previousFilteredAltitude:null,
+    timerId:null, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapAccuracyCircle:null, mapPoints:[], mapReady:false, mapAnimationFrame:null, gaugeAnimationFrame:null, gaugeWidth:0
   };
   function deviceCountry() {
     const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
@@ -271,8 +277,64 @@
     if (!Number.isFinite(mps)||mps<0||mps>MAX_PLAUSIBLE_SPEED_MPS) return;
     state.speedSamples.push(mps*3.6);
     if (state.speedSamples.length>FILTER_SIZE) state.speedSamples.shift();
-    state.speedKmh=median(state.speedSamples);
+    // Three-sample exponential weighting: newest .5, previous .25, oldest .125.
+    const weights=state.speedSamples.map((_,i)=>Math.pow(EMA_ALPHA,state.speedSamples.length-1-i));
+    const total=weights.reduce((sum,value)=>sum+value,0);
+    state.speedKmh=state.speedSamples.reduce((sum,value,i)=>sum+value*weights[i],0)/total;
     state.maxKmh=Math.max(state.maxKmh,state.speedKmh);
+  }
+  function updateElevation(altitude) {
+    if (!Number.isFinite(altitude)) return;
+    state.filteredAltitude=state.filteredAltitude===null?altitude:
+      ALTITUDE_ALPHA*altitude+(1-ALTITUDE_ALPHA)*state.filteredAltitude;
+    if (state.previousFilteredAltitude!==null) {
+      const delta=state.filteredAltitude-state.previousFilteredAltitude;
+      if (delta>ALTITUDE_NOISE_METRES) state.elevationGainM+=delta;
+      else if (delta< -ALTITUDE_NOISE_METRES) state.elevationLossM+=Math.abs(delta);
+    }
+    state.previousFilteredAltitude=state.filteredAltitude;
+  }
+  function setGpsHealth(accuracy) {
+    if (!Number.isFinite(accuracy)||accuracy>MAX_ACCURACY_METRES) setTrust("error","Searching…");
+    else if (accuracy<=8) setTrust("good","Strong GPS ±"+Math.round(accuracy)+"m");
+    else setTrust("uncertain","Weak GPS ±"+Math.round(accuracy)+"m");
+  }
+  function setWakeStatus(label) {
+    const node=$("wakeLockStatus");
+    if (node) node.textContent=label;
+  }
+  async function acquireWakeLock() {
+    if (!state.active||document.visibilityState==="hidden") return;
+    if (!("wakeLock" in navigator)) { setWakeStatus("Screen lock unsupported"); return; }
+    try {
+      if (state.wakeLock&&!state.wakeLock.released) return;
+      state.wakeLock=await navigator.wakeLock.request("screen");
+      setWakeStatus("Screen awake");
+      state.wakeLock.addEventListener("release",()=>{state.wakeLock=null;setWakeStatus(state.active?"Screen lock released":"Screen lock: off");},{once:true});
+    } catch(error) {
+      setWakeStatus("Screen lock unavailable");
+      console.info("Wake Lock unavailable:",error&&error.message||error);
+    }
+  }
+  async function releaseWakeLock() {
+    const lock=state.wakeLock; state.wakeLock=null;
+    if (lock) { try { await lock.release(); } catch {} }
+    setWakeStatus("Screen lock: off");
+  }
+  function startGpsWatch() {
+    if (!state.active||!navigator.geolocation) return;
+    if (state.gpsRetryTimer!==null) { clearTimeout(state.gpsRetryTimer); state.gpsRetryTimer=null; }
+    if (state.watchId!==null) navigator.geolocation.clearWatch(state.watchId);
+    state.gpsPermissionBlocked=false;
+    setTrust("waiting","Searching…");
+    state.watchId=navigator.geolocation.watchPosition(onPosition,onGpsError,{enableHighAccuracy:true,maximumAge:0,timeout:10000});
+  }
+  function scheduleGpsRetry() {
+    if (!state.active||state.gpsRetryTimer!==null||state.gpsPermissionBlocked) return;
+    const delay=Math.min(15000,3000*Math.pow(2,Math.min(state.gpsRetryCount,2)));
+    state.gpsRetryCount++;
+    setStatus("Retrying GPS","GPS has not responded. Retrying automatically in "+Math.round(delay/1000)+" seconds.");
+    state.gpsRetryTimer=window.setTimeout(()=>{state.gpsRetryTimer=null;startGpsWatch();},delay);
   }
   function setTrust(kind,label) {
     $("gpsTrustBadge").className="trust-badge trust-"+kind;
@@ -312,90 +374,101 @@
     if (!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)) return;
     const accuracy=Number.isFinite(c.accuracy)?c.accuracy:null;
     const current={latitude:c.latitude,longitude:c.longitude,timestamp:Number.isFinite(position.timestamp)?position.timestamp:Date.now(),accuracy};
-    state.lastFixAt=Date.now();
-    state.gpsAccuracy=accuracy;
-    updateRideMap(c.latitude,c.longitude,accuracy);
-
-    if (accuracy!==null&&accuracy>MAX_ACCURACY_METRES) {
+    state.lastFixAt=Date.now(); state.gpsAccuracy=accuracy; setGpsHealth(accuracy);
+    // Weak fixes update GPS health but never alter the route or distance baseline.
+    if (accuracy===null||accuracy>MAX_ACCURACY_METRES) {
       state.speedKmh=null;
-      setTrust("uncertain","GPS uncertain");
-      $("gpsMessage").textContent="GPS update received, but accuracy is "+Math.round(accuracy)+" m. Waiting for a clearer fix.";
-      updateDisplay();
-      return;
+      $("gpsMessage").textContent="Weak GPS fix. Move into an open area and enable Precise Location.";
+      updateDisplay(); return;
     }
-
+    updateRideMap(c.latitude,c.longitude,accuracy);
+    updateElevation(c.altitude);
+    const previous=state.lastPosition;
     const nativeSpeed=Number.isFinite(c.speed)&&c.speed>=0?c.speed:null;
-    let derivedSpeed=null;
-    if (state.lastPosition) {
-      const seconds=(current.timestamp-state.lastPosition.timestamp)/1000;
+    let derivedSpeed=null, deltaMetres=0, seconds=0;
+    if (previous) {
+      seconds=(current.timestamp-previous.timestamp)/1000;
       if (seconds<=0) return;
       if (seconds<=20) {
-        const metres=haversine(state.lastPosition,current);
-        const plausibleDistance=MAX_PLAUSIBLE_SPEED_MPS*seconds+25;
-        if (metres>Math.max(180,plausibleDistance)) {
-          setTrust("uncertain","GPS jump");
-          $("gpsMessage").textContent="A location jump was ignored. Waiting for stable GPS.";
-          state.lastPosition=current;
-          updateDisplay();
-          return;
-        }
-        const noiseFloor=Math.max(1.2,((accuracy||10)+(state.lastPosition.accuracy||10))*0.10);
-        if (metres>noiseFloor) {
-          state.distanceM+=Math.max(0,metres-noiseFloor);
-          derivedSpeed=metres/seconds;
-        } else {
-          derivedSpeed=0;
+        deltaMetres=haversine(previous,current);
+        derivedSpeed=deltaMetres/seconds;
+        if (derivedSpeed>MAX_PLAUSIBLE_SPEED_MPS) {
+          setTrust("error","GPS jump ignored");
+          $("gpsMessage").textContent="A location jump above 90 km/h was rejected.";
+          updateDisplay(); return;
         }
       }
     }
     state.lastPosition=current;
-
-    // Prefer coordinate-derived movement when native GPS speed is missing or stuck at zero.
     let chosenSpeed=nativeSpeed;
-    if (derivedSpeed!==null && (nativeSpeed===null || (nativeSpeed<0.5 && derivedSpeed>=0.7))) {
-      chosenSpeed=derivedSpeed;
-    } else if (chosenSpeed===null) {
-      chosenSpeed=derivedSpeed;
+    if (derivedSpeed!==null&&(nativeSpeed===null||(nativeSpeed<0.5&&derivedSpeed>=STATIONARY_SPEED_MPS))) chosenSpeed=derivedSpeed;
+    if (chosenSpeed!==null&&chosenSpeed>MAX_PLAUSIBLE_SPEED_MPS) chosenSpeed=null;
+    if (chosenSpeed!==null&&state.lastAcceptedSpeedMps!==null&&seconds>0&&seconds<=3&&
+        Math.abs(chosenSpeed-state.lastAcceptedSpeedMps)>MAX_ACCEL_MPS2*seconds) {
+      setTrust("error","Speed jump ignored");
+      $("gpsMessage").textContent="A sudden speed jump was filtered. Waiting for another GPS fix.";
+      updateDisplay(); return;
     }
-
-    if (chosenSpeed!==null && chosenSpeed<=MAX_PLAUSIBLE_SPEED_MPS) {
-      addSpeedSample(chosenSpeed);
-      const fair=accuracy!==null&&accuracy>25;
-      setTrust(fair?"uncertain":"good",fair?"GPS fair":"GPS trusted");
-      $("gpsMessage").textContent="GPS updated · "+(accuracy===null?"accuracy unknown":"accuracy "+Math.round(accuracy)+" m")+" · speed combines device and movement estimates.";
+    const withinDriftRadius=!!previous&&deltaMetres<=accuracy;
+    const stationary=chosenSpeed===null||chosenSpeed<STATIONARY_SPEED_MPS||withinDriftRadius;
+    if (stationary) {
+      state.speedKmh=0; state.speedSamples=[]; state.lastAcceptedSpeedMps=0;
+      $("gpsMessage").textContent="Stationary · GPS drift filtered · accuracy ±"+Math.round(accuracy)+" m.";
     } else {
-      state.speedKmh=null;
-      setTrust("uncertain","Speed pending");
-      $("gpsMessage").textContent="GPS location received. Waiting for a usable speed estimate.";
+      if (derivedSpeed!==null&&seconds>0&&deltaMetres>accuracy) state.distanceM+=Math.max(0,deltaMetres-accuracy);
+      addSpeedSample(chosenSpeed); state.lastAcceptedSpeedMps=chosenSpeed;
+      $("gpsMessage").textContent="GPS updated · smoothed speed · accuracy ±"+Math.round(accuracy)+" m.";
     }
-    updateDisplay();
+    setGpsHealth(accuracy); updateDisplay();
   }
   function onGpsError(error) {
-    const messages={1:"Location permission was denied. Allow location access in your browser to track a ride.",2:"Your device could not get a GPS position. Try somewhere with a clearer sky view.",3:"GPS took too long to respond. It will keep trying."};
-    state.speedKmh=null; setTrust("error","GPS unavailable");
-    setStatus("GPS issue",messages[error.code]||"GPS error. Please try again."); updateDisplay();
+    const code=error&&error.code;
+    state.speedKmh=null;
+    if (code===1) {
+      state.gpsPermissionBlocked=true;
+      if (state.watchId!==null) navigator.geolocation.clearWatch(state.watchId);
+      state.watchId=null; $("retryGpsButton").hidden=false;
+      setTrust("error","Permission needed");
+      setStatus("GPS permission needed","Allow location for this site in browser settings and enable Precise Location in iOS/Android settings, then tap Retry GPS.");
+    } else {
+      if (state.watchId!==null) navigator.geolocation.clearWatch(state.watchId);
+      state.watchId=null; setTrust("error","Searching…");
+      setStatus("GPS signal issue",code===3
+        ?"GPS timed out after 10 seconds. MyBikeBuddy will retry automatically."
+        :"GPS is unavailable. Move outdoors; MyBikeBuddy will retry automatically.");
+      scheduleGpsRetry();
+    }
+    updateDisplay();
   }
   function startRide() {
     if (state.active) return;
     if (!("geolocation" in navigator)) { setStatus("Unavailable","This browser does not support GPS location."); setTrust("error","GPS unavailable"); return; }
     if (!window.isSecureContext) { setStatus("Secure connection needed","GPS requires HTTPS or localhost. Open the GitHub Pages HTTPS site."); setTrust("error","HTTPS needed"); return; }
-    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastFixAt=0; state.mapPoints=[]; if(state.mapMarker){state.mapMarker.remove();state.mapMarker=null;} if(state.map&&state.map.getSource("ride-route"))state.map.getSource("ride-route").setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}}); if(state.map&&state.map.getSource("gps-accuracy"))state.map.getSource("gps-accuracy").setData({type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}});
-    state.gpsAccuracy=null; state.speedSamples=[]; state.speedKmh=null; state.distanceM=0; state.maxKmh=0; state.elapsedBeforePause=0;
-    $("startButton").disabled=true; $("stopButton").disabled=false;
-    setTrust("waiting","GPS waiting"); setStatus("GPS starting","Waiting for GPS… keep your phone secured and stay aware of traffic.");
-    state.watchId=navigator.geolocation.watchPosition(onPosition,onGpsError,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastAcceptedSpeedMps=null; state.lastFixAt=0; state.mapPoints=[];
+    if(state.mapMarker){state.mapMarker.remove();state.mapMarker=null;}
+    if(state.map&&state.map.getSource("ride-route"))state.map.getSource("ride-route").setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}});
+    if(state.map&&state.map.getSource("gps-accuracy"))state.map.getSource("gps-accuracy").setData({type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}});
+    state.gpsAccuracy=null; state.speedSamples=[]; state.speedKmh=null; state.distanceM=0; state.maxKmh=0;
+    state.elevationGainM=0; state.elevationLossM=0; state.filteredAltitude=null; state.previousFilteredAltitude=null;
+    state.elapsedBeforePause=0; state.gpsRetryCount=0; state.gpsPermissionBlocked=false;
+    $("startButton").disabled=true; $("stopButton").disabled=false; $("retryGpsButton").hidden=true;
+    setTrust("waiting","Searching…"); setStatus("GPS starting","Requesting precise GPS. Keep your phone secured and stay aware of traffic.");
+    startGpsWatch(); acquireWakeLock();
     state.timerId=window.setInterval(updateDisplay,500); updateDisplay();
   }
   async function stopRide() {
     if (!state.active) return;
     state.active=false;
     if (state.watchId!==null) navigator.geolocation.clearWatch(state.watchId);
+    if (state.gpsRetryTimer!==null) clearTimeout(state.gpsRetryTimer);
     if (state.timerId!==null) clearInterval(state.timerId);
-    state.watchId=null; state.timerId=null;
+    state.watchId=null; state.gpsRetryTimer=null; state.timerId=null;
+    releaseWakeLock();
     state.elapsedBeforePause=Math.max(0,(Date.now()-state.startedAt)/1000);
     const duration=state.elapsedBeforePause;
     const ride={startedAt:state.startedAt,endedAt:Date.now(),durationSeconds:Math.round(duration),
-      distanceMetres:Math.round(state.distanceM),averageKmh:duration>0?Number((state.distanceM/duration*3.6).toFixed(1)):0,maxKmh:Number(state.maxKmh.toFixed(1))};
+      distanceMetres:Math.round(state.distanceM),averageKmh:duration>0?Number((state.distanceM/duration*3.6).toFixed(1)):0,maxKmh:Number(state.maxKmh.toFixed(1)),
+      elevationGainM:Math.round(state.elevationGainM),elevationLossM:Math.round(state.elevationLossM)};
     $("startButton").disabled=false; $("stopButton").disabled=true;
     state.speedKmh=null; state.speedSamples=[]; state.lastPosition=null; updateDisplay();
     if (ride.durationSeconds<3&&ride.distanceMetres<10) { setTrust("waiting","GPS waiting"); setStatus("Ready","Ride was too short to save. Start again when you're ready."); return; }
@@ -452,6 +525,11 @@
   }
   async function init() {
     $("startButton").addEventListener("click",startRide); $("stopButton").addEventListener("click",stopRide);
+    $("retryGpsButton").addEventListener("click",()=>{if(!state.active)return;$("retryGpsButton").hidden=true;state.gpsRetryCount=0;startGpsWatch();});
+    document.addEventListener("visibilitychange",()=>{
+      if(state.active&&document.visibilityState==="visible") acquireWakeLock();
+      if(state.map&&document.visibilityState==="visible") requestAnimationFrame(()=>state.map.resize());
+    });
     $("coachButton").addEventListener("click",analyseRides);
     $("countrySelect").addEventListener("change",event=>{settings.countryOverride=event.target.value==="auto"?null:event.target.value;settings.speedUnit="auto";saveSettings();});
     $("unitSelect").addEventListener("change",event=>{settings.speedUnit=event.target.value;saveSettings();});
