@@ -101,10 +101,10 @@
 
       <section class="panel map-panel" aria-label="Live rider map">
         <div class="panel-heading"><div><p class="eyebrow">LIVE LOCATION</p><h2>Your ride map</h2></div><span class="count-chip" id="mapStatus">Waiting for GPS</span></div>
-        <p class="map-help">Your own offline map draws your GPS marker, route trail and accuracy area directly on this device. It does not use third-party map tiles.</p>
-        <div class="map-tools"><button id="mapZoomOut" type="button" aria-label="Zoom out">−</button><button id="mapZoomIn" type="button" aria-label="Zoom in">+</button><button id="mapRecenter" type="button">Recenter</button><span>BUILT-IN GPS MAP</span></div>
+        <p class="map-help">Real street map with your live GPS marker, route trail and accuracy circle. Street imagery needs an internet connection.</p>
+        <div class="map-tools"><button id="mapZoomOut" type="button" aria-label="Zoom out">−</button><button id="mapZoomIn" type="button" aria-label="Zoom in">+</button><button id="mapRecenter" type="button">Recenter</button><span>OPENSTREETMAP · LIVE</span></div>
         <div id="rideMap" class="ride-map" aria-label="Built-in offline GPS map"></div>
-        <p class="map-attribution">MyBikeBuddy map engine · GPS trail only · Works offline</p>
+        <p class="map-attribution">© OpenStreetMap contributors · Map tiles load online</p>
       </section>
 
       <section class="stats-grid" aria-label="Current ride statistics">
@@ -139,6 +139,8 @@
       <p class="footer-note">MyBikeBuddy · Ride safe, stay aware, and enjoy the journey.</p>
     </main>
   </div>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <script src="./app.js" defer></script>
   <script src="./voice.js" defer></script>
 </body>
