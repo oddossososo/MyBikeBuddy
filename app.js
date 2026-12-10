@@ -123,6 +123,7 @@
     const area=state.map&&state.map.getSource("gps-accuracy");
     if(area)area.setData(makeAccuracyGeoJSON(latitude,longitude,accuracy||15));
     $("mapStatus").textContent=accuracy==null?"GPS position":"GPS · ±"+Math.round(accuracy)+" m";
+    if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(latitude,longitude,accuracy,state.mapPoints,true);
   }
   function initRideMap() {
     const el=$("rideMap");
@@ -155,6 +156,7 @@
         dragRotate:true,
         cooperativeGestures:true
       });
+      window.myBikeBuddyMapResize=()=>state.map&&state.map.resize();
       state.map.addControl(new maplibregl.NavigationControl({showCompass:true}),"top-right");
       // Enable two-finger map rotation/tilt on touchscreens.
       if (state.map.touchZoomRotate) state.map.touchZoomRotate.enableRotation();
@@ -218,6 +220,8 @@
               marker.setAttribute("aria-label","Your current GPS location");
               state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([longitude,latitude]).addTo(state.map);
               state.map.jumpTo({center:[longitude,latitude],zoom:17.2});
+          if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(latitude,longitude,accuracy,state.mapPoints,false);
+              if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(latitude,longitude,accuracy,state.mapPoints,false);
             }else{
               animateMapMarker(latitude,longitude);
             }
@@ -242,11 +246,16 @@
       document.addEventListener("visibilitychange",()=>{
         if(!document.hidden&&state.map)requestAnimationFrame(()=>state.map.resize());
       });
+      $("map3dToggle").addEventListener("click",()=>{
+        if(!window.myBikeBuddyGlobe){$("mapStatus").textContent="3D map library unavailable";return;}
+        window.myBikeBuddyGlobe.setVisible(!window.myBikeBuddyGlobe.visible);
+      });
       $("mapZoomIn").addEventListener("click",()=>state.map&&state.map.zoomIn({duration:250}));
       $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut({duration:250}));
       $("mapRecenter").addEventListener("click",()=>{
         if(state.mapMarker){
           state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:17.2,pitch:58,duration:650});
+          if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(state.lastPosition?.latitude,state.lastPosition?.longitude,state.gpsAccuracy,state.mapPoints,false);
           return;
         }
         if(!navigator.geolocation){
