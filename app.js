@@ -11,7 +11,7 @@
   const state = {
     active:false, watchId:null, startedAt:0, elapsedBeforePause:0, lastPosition:null,
     lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0,
-    maxKmh:0, timerId:null, db:null, rides:[], deferredInstall:null
+    maxKmh:0, timerId:null, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapPoints:[], mapReady:false
   };
   function deviceCountry() {
     const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
@@ -54,6 +54,39 @@
     const dLat=toRad(b.latitude-a.latitude), dLon=toRad(b.longitude-a.longitude);
     const x=Math.sin(dLat/2)**2+Math.cos(toRad(a.latitude))*Math.cos(toRad(b.latitude))*Math.sin(dLon/2)**2;
     return 6371000*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+  }
+  function updateRideMap(latitude, longitude, accuracy) {
+    if (!state.mapReady || !state.map) return;
+    const point=[latitude,longitude];
+    state.mapPoints.push(point);
+    if (state.mapPoints.length>1500) state.mapPoints.shift();
+    if (!state.mapMarker) {
+      state.mapMarker=L.circleMarker(point,{radius:9,color:"#071b11",weight:3,fillColor:"#a5f1c1",fillOpacity:1}).addTo(state.map);
+      state.mapTrack=L.polyline(state.mapPoints,{color:"#a5f1c1",weight:4,opacity:.85}).addTo(state.map);
+      state.map.setView(point,17);
+    } else {
+      state.mapMarker.setLatLng(point);
+      state.mapTrack.setLatLngs(state.mapPoints);
+      state.map.panTo(point,{animate:true,duration:.45});
+    }
+    $("mapStatus").textContent=accuracy==null?"GPS position":"GPS · ±"+Math.round(accuracy)+" m";
+  }
+  function initRideMap() {
+    const el=$("rideMap");
+    if (!el) return;
+    if (!window.L) {
+      $("mapStatus").textContent="Map library unavailable";
+      el.innerHTML='<div class="map-placeholder">Map unavailable right now. GPS speed tracking can still work.</div>';
+      return;
+    }
+    state.map=L.map(el,{zoomControl:true,scrollWheelZoom:false}).setView([-34.9285,138.6007],12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+      maxZoom:19,
+      attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(state.map);
+    state.mapReady=true;
+    $("mapStatus").textContent="Waiting for GPS";
+    window.setTimeout(()=>state.map&&state.map.invalidateSize(),150);
   }
   function openDatabase() {
     return new Promise((resolve,reject)=>{
@@ -122,39 +155,61 @@
     const c=position.coords;
     if (!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)) return;
     const accuracy=Number.isFinite(c.accuracy)?c.accuracy:null;
+    const current={latitude:c.latitude,longitude:c.longitude,timestamp:Number.isFinite(position.timestamp)?position.timestamp:Date.now(),accuracy};
+    state.lastFixAt=Date.now();
+    state.gpsAccuracy=accuracy;
+    updateRideMap(c.latitude,c.longitude,accuracy);
+
     if (accuracy!==null&&accuracy>MAX_ACCURACY_METRES) {
+      state.speedKmh=null;
       setTrust("uncertain","GPS uncertain");
-      $("gpsMessage").textContent="GPS accuracy is "+Math.round(accuracy)+" m. Waiting for a clearer fix.";
+      $("gpsMessage").textContent="GPS update received, but accuracy is "+Math.round(accuracy)+" m. Waiting for a clearer fix.";
+      updateDisplay();
       return;
     }
-    const current={latitude:c.latitude,longitude:c.longitude,timestamp:Number.isFinite(position.timestamp)?position.timestamp:Date.now()};
+
     const nativeSpeed=Number.isFinite(c.speed)&&c.speed>=0?c.speed:null;
     let derivedSpeed=null;
     if (state.lastPosition) {
       const seconds=(current.timestamp-state.lastPosition.timestamp)/1000;
       if (seconds<=0) return;
-      if (seconds<=30) {
+      if (seconds<=20) {
         const metres=haversine(state.lastPosition,current);
-        derivedSpeed=metres/seconds;
-        const plausibleDistance=MAX_PLAUSIBLE_SPEED_MPS*seconds+35;
-        if (metres>Math.max(250,plausibleDistance)) {
+        const plausibleDistance=MAX_PLAUSIBLE_SPEED_MPS*seconds+25;
+        if (metres>Math.max(180,plausibleDistance)) {
           setTrust("uncertain","GPS jump");
           $("gpsMessage").textContent="A location jump was ignored. Waiting for stable GPS.";
+          state.lastPosition=current;
+          updateDisplay();
           return;
         }
-        if (metres>=1.5) state.distanceM+=metres;
+        const noiseFloor=Math.max(1.2,((accuracy||10)+(state.lastPosition.accuracy||10))*0.10);
+        if (metres>noiseFloor) {
+          state.distanceM+=Math.max(0,metres-noiseFloor);
+          derivedSpeed=metres/seconds;
+        } else {
+          derivedSpeed=0;
+        }
       }
     }
-    state.lastPosition=current; state.lastFixAt=Date.now(); state.gpsAccuracy=accuracy;
+    state.lastPosition=current;
+
+    // Prefer coordinate-derived movement when native GPS speed is missing or stuck at zero.
     let chosenSpeed=nativeSpeed;
-    if (derivedSpeed!==null&&derivedSpeed>=0.6&&(nativeSpeed===null||nativeSpeed<0.6||derivedSpeed>nativeSpeed*1.8)) chosenSpeed=derivedSpeed;
-    else if (chosenSpeed===null&&derivedSpeed!==null) chosenSpeed=derivedSpeed;
-    if (chosenSpeed!==null&&chosenSpeed<=MAX_PLAUSIBLE_SPEED_MPS) {
+    if (derivedSpeed!==null && (nativeSpeed===null || (nativeSpeed<0.5 && derivedSpeed>=0.7))) {
+      chosenSpeed=derivedSpeed;
+    } else if (chosenSpeed===null) {
+      chosenSpeed=derivedSpeed;
+    }
+
+    if (chosenSpeed!==null && chosenSpeed<=MAX_PLAUSIBLE_SPEED_MPS) {
       addSpeedSample(chosenSpeed);
-      setTrust(accuracy!==null&&accuracy>25?"uncertain":"good",accuracy!==null&&accuracy>25?"GPS fair":"GPS trusted");
-      $("gpsMessage").textContent="GPS updated · "+(accuracy===null?"accuracy unknown":"accuracy "+Math.round(accuracy)+" m")+" · speed is a device estimate.";
+      const fair=accuracy!==null&&accuracy>25;
+      setTrust(fair?"uncertain":"good",fair?"GPS fair":"GPS trusted");
+      $("gpsMessage").textContent="GPS updated · "+(accuracy===null?"accuracy unknown":"accuracy "+Math.round(accuracy)+" m")+" · speed combines device and movement estimates.";
     } else {
-      state.speedKmh=null; setTrust("uncertain","Speed pending");
+      state.speedKmh=null;
+      setTrust("uncertain","Speed pending");
       $("gpsMessage").textContent="GPS location received. Waiting for a usable speed estimate.";
     }
     updateDisplay();
@@ -168,7 +223,7 @@
     if (state.active) return;
     if (!("geolocation" in navigator)) { setStatus("Unavailable","This browser does not support GPS location."); setTrust("error","GPS unavailable"); return; }
     if (!window.isSecureContext) { setStatus("Secure connection needed","GPS requires HTTPS or localhost. Open the GitHub Pages HTTPS site."); setTrust("error","HTTPS needed"); return; }
-    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastFixAt=0;
+    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastFixAt=0; state.mapPoints=[]; if(state.mapTrack)state.mapTrack.setLatLngs([]); if(state.mapMarker){state.map.removeLayer(state.mapMarker);state.mapMarker=null;}
     state.gpsAccuracy=null; state.speedSamples=[]; state.speedKmh=null; state.distanceM=0; state.maxKmh=0; state.elapsedBeforePause=0;
     $("startButton").disabled=true; $("stopButton").disabled=false;
     setTrust("waiting","GPS waiting"); setStatus("GPS starting","Waiting for GPS… keep your phone secured and stay aware of traffic.");
@@ -245,6 +300,7 @@
     $("countrySelect").addEventListener("change",event=>{settings.countryOverride=event.target.value==="auto"?null:event.target.value;settings.speedUnit="auto";saveSettings();});
     $("unitSelect").addEventListener("change",event=>{settings.speedUnit=event.target.value;saveSettings();});
     applyRegionSettings();
+    initRideMap();
     try { state.db=await openDatabase(); await loadRides(); }
     catch(error) { console.error(error); $("historyList").textContent="This browser does not support local ride history."; }
     if ("serviceWorker" in navigator&&location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Offline setup unavailable",error));
