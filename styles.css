@@ -50,3 +50,6 @@
 .ride-actions .button{min-height:48px}
 .ride-recovery .button{min-height:48px}
 @media(max-width:560px){.trust-row{gap:8px}.wake-status{width:100%;text-align:center}}
+
+.ride-globe{position:relative;height:340px;min-height:260px;background:#101b25;border:1px solid var(--line);border-radius:15px;overflow:hidden}.ride-globe .cesium-viewer,.ride-globe .cesium-viewer-cesiumWidgetContainer,.ride-globe .cesium-widget{width:100%;height:100%}.ride-globe .cesium-widget canvas{width:100%;height:100%}.map-tools #map3dToggle{padding:0 12px;color:#10231f;background:#a5f1c1;border-color:#a5f1c1;font-weight:800}.map-tools #map3dToggle[aria-pressed="true"]{background:#20372c;color:#dcefe1;border-color:rgba(165,241,193,.3)}
+@media(max-width:560px){.ride-globe{height:290px}}
