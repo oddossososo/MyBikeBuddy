@@ -95,37 +95,68 @@
     if(!el)return;
     if(!window.maplibregl){
       $("mapStatus").textContent="Map library unavailable";
-      el.innerHTML='<div class="map-placeholder">Street map unavailable. GPS ride tracking can still work.</div>';
+      el.innerHTML='<div class="map-placeholder">Map library did not load. Refresh while online; GPS tracking can still work.</div>';
       return;
     }
-    state.map=new maplibregl.Map({
-      container:el,
-      style:"https://tiles.openfreemap.org/styles/liberty",
-      center:[0,0],zoom:2,
-      attributionControl:true,
-      pitchWithRotate:false,
-      dragRotate:false
-    });
-    state.map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");
-    state.map.on("load",()=>{
-      state.map.addSource("ride-route",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}}});
-      state.map.addLayer({id:"ride-route-casing",type:"line",source:"ride-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#10231f","line-width":9,"line-opacity":.7}});
-      state.map.addLayer({id:"ride-route-line",type:"line",source:"ride-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#24b878","line-width":5,"line-opacity":.95}});
-      state.map.addSource("gps-accuracy",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}}});
-      state.map.addLayer({id:"gps-accuracy-fill",type:"fill",source:"gps-accuracy",paint:{"fill-color":"#42d99a","fill-opacity":.12}});
-      state.map.addLayer({id:"gps-accuracy-outline",type:"line",source:"gps-accuracy",paint:{"line-color":"#24b878","line-width":1.5,"line-opacity":.65}});
-      state.mapReady=true;
-      $("mapStatus").textContent="Street map · waiting for GPS";
-      refreshRideMapLayers();
-    });
-    state.map.on("error",event=>{
-      if(event&&event.error)console.warn("Map service:",event.error.message);
-    });
-    $("mapZoomIn").addEventListener("click",()=>state.map&&state.map.zoomIn({duration:250}));
-    $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut({duration:250}));
-    $("mapRecenter").addEventListener("click",()=>{
-      if(state.mapMarker)state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:Math.max(19.5,state.map.getZoom()),duration:450});
-    });
+
+    const primaryStyle="https://tiles.openfreemap.org/styles/liberty";
+    const fallbackStyle="https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json";
+    let fallbackUsed=false, styleLoaded=false;
+    const showMapError=message=>{
+      $("mapStatus").textContent="Map loading issue";
+      console.warn("MyBikeBuddy map:",message);
+    };
+    try {
+      state.map=new maplibregl.Map({
+        container:el,
+        style:primaryStyle,
+        center:[138.6007,-34.9285],
+        zoom:4,
+        attributionControl:true,
+        pitchWithRotate:false,
+        dragRotate:false,
+        cooperativeGestures:true
+      });
+      state.map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");
+      state.map.on("load",()=>{
+        styleLoaded=true;
+        if(!state.map.getSource("ride-route")){
+          state.map.addSource("ride-route",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}});
+          state.map.addLayer({id:"ride-route-casing",type:"line",source:"ride-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#10231f","line-width":9,"line-opacity":.7}});
+          state.map.addLayer({id:"ride-route-line",type:"line",source:"ride-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#24b878","line-width":5,"line-opacity":.95}});
+          state.map.addSource("gps-accuracy",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}});
+          state.map.addLayer({id:"gps-accuracy-fill",type:"fill",source:"gps-accuracy",paint:{"fill-color":"#42d99a","fill-opacity":.12}});
+          state.map.addLayer({id:"gps-accuracy-outline",type:"line",source:"gps-accuracy",paint:{"line-color":"#24b878","line-width":1.5,"line-opacity":.65}});
+        }
+        state.mapReady=true;
+        $("mapStatus").textContent="Street map · waiting for GPS";
+        requestAnimationFrame(()=>{state.map.resize();refreshRideMapLayers();});
+      });
+      state.map.on("error",event=>{
+        const message=event&&event.error&&event.error.message?event.error.message:"Unknown map rendering error";
+        showMapError(message);
+      });
+      window.addEventListener("resize",()=>state.map&&state.map.resize());
+      document.addEventListener("visibilitychange",()=>{
+        if(!document.hidden&&state.map)requestAnimationFrame(()=>state.map.resize());
+      });
+      window.setTimeout(()=>{
+        if(!styleLoaded&&!fallbackUsed&&state.map){
+          fallbackUsed=true;
+          $("mapStatus").textContent="Trying backup map…";
+          state.map.setStyle(fallbackStyle);
+        }
+      },9000);
+      $("mapZoomIn").addEventListener("click",()=>state.map&&state.map.zoomIn({duration:250}));
+      $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut({duration:250}));
+      $("mapRecenter").addEventListener("click",()=>{
+        if(state.mapMarker)state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:Math.max(18.5,state.map.getZoom()),duration:450});
+        else if(state.lastPosition)state.map.easeTo({center:[state.lastPosition.longitude,state.lastPosition.latitude],zoom:18.5,duration:450});
+      });
+    } catch(error) {
+      showMapError(error&&error.message?error.message:String(error));
+      el.innerHTML='<div class="map-placeholder">The map could not start. GPS tracking can still work.</div>';
+    }
   }
   function openDatabase() {
     return new Promise((resolve,reject)=>{
