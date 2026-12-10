@@ -242,7 +242,7 @@
   async function init() {
     $("startButton").addEventListener("click",startRide); $("stopButton").addEventListener("click",stopRide);
     $("coachButton").addEventListener("click",analyseRides);
-    $("countrySelect").addEventListener("change",event=>{settings.countryOverride=event.target.value==="auto"?null:event.target.value;saveSettings();});
+    $("countrySelect").addEventListener("change",event=>{settings.countryOverride=event.target.value==="auto"?null:event.target.value;settings.speedUnit="auto";saveSettings();});
     $("unitSelect").addEventListener("change",event=>{settings.speedUnit=event.target.value;saveSettings();});
     applyRegionSettings();
     try { state.db=await openDatabase(); await loadRides(); }
