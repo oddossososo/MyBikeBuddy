@@ -51,6 +51,25 @@
         <p class="gps-message" id="gpsMessage" role="status">GPS is off. Start a ride to request location access.</p>
       </section>
 
+      <section class="panel voice-panel" aria-label="Voice assistant">
+        <div class="panel-heading"><div><p class="eyebrow">HANDS-FREE RIDE COACH</p><h2>Voice assistant</h2></div><span class="coach-spark">♫</span></div>
+        <div class="voice-controls">
+          <label class="voice-toggle"><input id="voiceEnabled" type="checkbox" checked><span>Voice announcements</span></label>
+          <label for="voiceInterval">Updates</label>
+          <select id="voiceInterval"><option value="10">10 seconds</option><option value="20" selected>20 seconds</option><option value="30">30 seconds</option></select>
+          <button class="button button-secondary" id="testVoiceButton" type="button">Test voice</button>
+          <button class="button button-secondary" id="readCoachButton" type="button">Read coach insight</button>
+        </div>
+        <details class="voice-settings"><summary>Kokoro voice settings</summary>
+          <p>Enter your HTTPS Kokoro / fastkokoro OpenAI-compatible speech endpoint. Leave blank for your device voice.</p>
+          <input id="kokoroEndpoint" type="url" placeholder="https://your-host/v1/audio/speech">
+          <label for="kokoroVoice">Voice</label>
+          <select id="kokoroVoice"><option>af_heart</option><option>af_bella</option><option>af_nicole</option><option>am_michael</option><option>am_fenrir</option><option>bf_emma</option></select>
+          <button class="button button-secondary" id="saveVoiceSettings" type="button">Save settings</button>
+        </details>
+        <p class="coach-note" id="voiceStatus" role="status">Device voice ready. Kokoro is optional.</p>
+      </section>
+
       <section class="stats-grid" aria-label="Current ride statistics">
         <article class="stat-card"><span class="stat-icon">◷</span><span class="stat-label">DURATION</span><strong id="durationValue">00:00</strong><small>Ride time</small></article>
         <article class="stat-card"><span class="stat-icon">⌁</span><span class="stat-label">DISTANCE</span><strong><span id="distanceValue">0.00</span><em> km</em></strong><small>Total distance</small></article>
