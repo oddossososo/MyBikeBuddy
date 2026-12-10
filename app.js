@@ -61,12 +61,15 @@
     state.mapPoints.push(point);
     if (state.mapPoints.length>1500) state.mapPoints.shift();
     if (!state.mapMarker) {
-      state.mapMarker=L.marker(point,{icon:L.divIcon({className:"rider-marker-wrap",html:"<span class=\"rider-marker\">🚴</span>",iconSize:[38,38],iconAnchor:[19,19]})}).addTo(state.map);
-      state.mapTrack=L.polyline(state.mapPoints,{color:"#a5f1c1",weight:4,opacity:.85}).addTo(state.map);
-      state.map.setView(point,17);
+      state.mapMarker=L.marker(point,{icon:L.divIcon({className:"rider-marker-wrap",html:"<span class=\"rider-marker\">🚴</span>",iconSize:[46,46],iconAnchor:[23,23]}),title:"Your live location",alt:"Your location"}).addTo(state.map);
+      state.mapTrack=L.polyline(state.mapPoints,{color:"#a5f1c1",weight:5,opacity:.9}).addTo(state.map);
+      state.mapAccuracyCircle=L.circle(point,{radius:Math.max(accuracy||15,5),color:"#42d99a",weight:1,fillColor:"#42d99a",fillOpacity:.10}).addTo(state.map);
+      state.map.setView(point,19);
     } else {
       state.mapMarker.setLatLng(point);
       state.mapTrack.setLatLngs(state.mapPoints);
+      if(state.mapAccuracyCircle) state.mapAccuracyCircle.setLatLng(point).setRadius(Math.max(accuracy||15,5));
+      if(state.map.getZoom()<19) state.map.setZoom(19,{animate:false});
       state.map.panTo(point,{animate:true,duration:.45});
     }
     $("mapStatus").textContent=accuracy==null?"GPS position":"GPS · ±"+Math.round(accuracy)+" m";
@@ -81,7 +84,7 @@
     }
     state.map=L.map(el,{zoomControl:true,scrollWheelZoom:false}).setView([0,0],2);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
-      maxZoom:19,
+      maxZoom:20,
       attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(state.map);
     state.mapReady=true;
