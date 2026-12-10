@@ -121,10 +121,10 @@
       state.map.on("load",()=>{
         styleLoaded=true;
         if(!state.map.getSource("ride-route")){
-          state.map.addSource("ride-route",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}});
+          state.map.addSource("ride-route",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}}});
           state.map.addLayer({id:"ride-route-casing",type:"line",source:"ride-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#10231f","line-width":9,"line-opacity":.7}});
           state.map.addLayer({id:"ride-route-line",type:"line",source:"ride-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#24b878","line-width":5,"line-opacity":.95}});
-          state.map.addSource("gps-accuracy",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}});
+          state.map.addSource("gps-accuracy",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}}});
           state.map.addLayer({id:"gps-accuracy-fill",type:"fill",source:"gps-accuracy",paint:{"fill-color":"#42d99a","fill-opacity":.12}});
           state.map.addLayer({id:"gps-accuracy-outline",type:"line",source:"gps-accuracy",paint:{"line-color":"#24b878","line-width":1.5,"line-opacity":.65}});
         }
@@ -293,7 +293,7 @@
     if (state.active) return;
     if (!("geolocation" in navigator)) { setStatus("Unavailable","This browser does not support GPS location."); setTrust("error","GPS unavailable"); return; }
     if (!window.isSecureContext) { setStatus("Secure connection needed","GPS requires HTTPS or localhost. Open the GitHub Pages HTTPS site."); setTrust("error","HTTPS needed"); return; }
-    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastFixAt=0; state.mapPoints=[]; if(state.mapMarker){state.mapMarker.remove();state.mapMarker=null;} if(state.map&&state.map.getSource("ride-route"))state.map.getSource("ride-route").setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}}); if(state.map&&state.map.getSource("gps-accuracy"))state.map.getSource("gps-accuracy").setData({type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}});
+    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastFixAt=0; state.mapPoints=[]; if(state.mapMarker){state.mapMarker.remove();state.mapMarker=null;} if(state.map&&state.map.getSource("ride-route"))state.map.getSource("ride-route").setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}}}); if(state.map&&state.map.getSource("gps-accuracy"))state.map.getSource("gps-accuracy").setData({type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}}});
     state.gpsAccuracy=null; state.speedSamples=[]; state.speedKmh=null; state.distanceM=0; state.maxKmh=0; state.elapsedBeforePause=0;
     $("startButton").disabled=true; $("stopButton").disabled=false;
     setTrust("waiting","GPS waiting"); setStatus("GPS starting","Waiting for GPS… keep your phone secured and stay aware of traffic.");
