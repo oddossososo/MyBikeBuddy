@@ -131,6 +131,29 @@
         state.mapReady=true;
         $("mapStatus").textContent="Street map · waiting for GPS";
         requestAnimationFrame(()=>{state.map.resize();refreshRideMapLayers();});
+        // Centre on the rider automatically instead of leaving the Australia-wide default view.
+        if(navigator.geolocation){
+          navigator.geolocation.getCurrentPosition(position=>{
+            if(!state.map||!state.mapReady)return;
+            const {latitude,longitude,accuracy}=position.coords;
+            state.lastPosition={latitude,longitude,timestamp:position.timestamp||Date.now(),accuracy};
+            state.gpsAccuracy=Number.isFinite(accuracy)?accuracy:null;
+            if(!state.mapMarker){
+              const marker=document.createElement("div");
+              marker.className="rider-marker";
+              marker.innerHTML='<span class="rider-marker-pulse"></span><span class="rider-marker-icon">🚴</span><span class="rider-marker-label">YOU</span>';
+              marker.setAttribute("aria-label","Your current GPS location");
+              state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([longitude,latitude]).addTo(state.map);
+            }
+            state.map.easeTo({center:[longitude,latitude],zoom:17.2,duration:900});
+            $("mapStatus").textContent="Your location · ±"+Math.round(accuracy)+" m";
+          },error=>{
+            const messages={1:"Allow location access, then tap Recenter.",2:"GPS could not find your position. Try outdoors.",3:"GPS timed out. Tap Recenter to retry."};
+            $("mapStatus").textContent=messages[error.code]||"Waiting for GPS";
+          },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+        }else{
+          $("mapStatus").textContent="GPS unavailable · tap Recenter";
+        }
       });
       state.map.on("error",event=>{
         const message=event&&event.error&&event.error.message?event.error.message:"Unknown map rendering error";
