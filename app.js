@@ -61,7 +61,7 @@
     state.mapPoints.push(point);
     if (state.mapPoints.length>1500) state.mapPoints.shift();
     if (!state.mapMarker) {
-      state.mapMarker=L.circleMarker(point,{radius:9,color:"#071b11",weight:3,fillColor:"#a5f1c1",fillOpacity:1}).addTo(state.map);
+      state.mapMarker=L.marker(point,{icon:L.divIcon({className:"rider-marker-wrap",html:"<span class=\"rider-marker\">🚴</span>",iconSize:[38,38],iconAnchor:[19,19]})}).addTo(state.map);
       state.mapTrack=L.polyline(state.mapPoints,{color:"#a5f1c1",weight:4,opacity:.85}).addTo(state.map);
       state.map.setView(point,17);
     } else {
@@ -79,7 +79,7 @@
       el.innerHTML='<div class="map-placeholder">Map unavailable right now. GPS speed tracking can still work.</div>';
       return;
     }
-    state.map=L.map(el,{zoomControl:true,scrollWheelZoom:false}).setView([-34.9285,138.6007],12);
+    state.map=L.map(el,{zoomControl:true,scrollWheelZoom:false}).setView([0,0],2);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
       maxZoom:19,
       attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
