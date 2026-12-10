@@ -5,7 +5,7 @@
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aqMsV0EjRnADedUM0zSKJQ_T8BMadr6";
   // Set this to the owner's anonymous auth user ID after the first sign-in.
   // It is intentionally not guessed: the Owner achievement must not be claimable by every visitor.
-  const OWNER_USER_ID = "";
+  const OWNER_USER_ID = "b8ea278f-e444-4d56-84a0-d317de945c7a";
 
   const status = document.getElementById("authStatus");
   const ownerBadge = document.getElementById("ownerAchievement");
