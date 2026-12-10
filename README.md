@@ -11,6 +11,8 @@ A privacy-first cycling companion built with vanilla HTML, CSS and JavaScript. D
 5. **Local ride history** — stores completed rides in IndexedDB; individual rides can be deleted.
 6. **Installable PWA** — manifest, service worker and offline app shell.
 7. **Ride coach** — analyses saved ride statistics locally, including totals, longest ride, highest speed and trends.
+8. **Hands-free voice assistant** — announces ride stats and reads coach insights aloud.
+9. **Kokoro-82M support** — optional OpenAI-compatible Kokoro / fastkokoro endpoint, with built-in browser speech as a fallback.
 
 ## Run locally
 
@@ -35,11 +37,21 @@ Then open `http://localhost:8000`. For GPS on a deployed site, use HTTPS.
 - GPS coordinates are processed in the browser and are not stored.
 - Completed ride summaries are saved locally in IndexedDB.
 - The ride coach analyses those local summaries; it does not upload ride data.
+- Voice announcements use browser speech by default. If Kokoro is configured, only the short text prompt is sent to that endpoint; GPS coordinates and ride history are never sent.
 - Clearing this site's browser storage will remove locally saved ride history.
 
 ## GPS notes
 
 Browser GPS requires HTTPS (or localhost) and user permission. Speed and distance are estimates and depend on device reception, browser support and GPS accuracy. Keep the phone secured, obey local road rules, and never watch the screen while moving.
+
+## Voice setup
+
+1. Open **Voice assistant → Kokoro voice settings**.
+2. Enter your HTTPS OpenAI-compatible Kokoro / fastkokoro `/v1/audio/speech` endpoint and choose a voice such as `af_heart`.
+3. Save settings and tap **Test voice**. Leave the endpoint blank to use your browser/device voice.
+4. Do not put provider API keys in this static website. Use a protected server-side proxy and configure CORS for your MyBikeBuddy site.
+
+Kokoro requires an internet connection. The browser voice fallback may work offline depending on the device. Voice prompts are short and must never replace attention to traffic or surroundings.
 
 ## Current scope
 
