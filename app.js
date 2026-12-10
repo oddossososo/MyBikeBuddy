@@ -77,7 +77,7 @@
       const marker=document.createElement("div");
       marker.className="rider-marker";marker.innerHTML='<span class="rider-marker-pulse"></span><span class="rider-marker-icon">🚴</span><span class="rider-marker-label">YOU</span>';marker.setAttribute("aria-label","Your live GPS location");
       state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([latest[1],latest[0]]).addTo(state.map);
-      state.map.easeTo({center:[latest[1],latest[0]],zoom:19.5,duration:900});
+      state.map.easeTo({center:[latest[1],latest[0]],zoom:17.2,duration:900});
     } else if(latest&&state.mapMarker){
       state.mapMarker.setLngLat([latest[1],latest[0]]);
       state.map.easeTo({center:[latest[1],latest[0]],duration:450});
@@ -151,7 +151,7 @@
       $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut({duration:250}));
       $("mapRecenter").addEventListener("click",()=>{
         if(state.mapMarker){
-          state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:19.5,duration:450});
+          state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:17.2,duration:450});
           return;
         }
         if(!navigator.geolocation){
@@ -168,7 +168,7 @@
           marker.innerHTML='<span class="rider-marker-pulse"></span><span class="rider-marker-icon">🚴</span><span class="rider-marker-label">YOU</span>';
           marker.setAttribute("aria-label","Your current GPS location");
           state.mapMarker=new maplibregl.Marker({element:marker,anchor:"center"}).setLngLat([longitude,latitude]).addTo(state.map);
-          state.map.easeTo({center:[longitude,latitude],zoom:19.5,duration:700});
+          state.map.easeTo({center:[longitude,latitude],zoom:17.2,duration:700});
           $("mapStatus").textContent="Your location · ±"+Math.round(accuracy)+" m";
         },error=>{
           const messages={1:"Allow location access to find you.",2:"GPS could not find your position. Try again outdoors.",3:"GPS timed out. Tap Recenter to retry."};
