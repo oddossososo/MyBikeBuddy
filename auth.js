@@ -16,6 +16,21 @@
     status.dataset.state = state || "neutral";
   }
 
+  const copyButton = document.getElementById("copyProfileId");
+  if (copyButton) {
+    copyButton.addEventListener("click", async () => {
+      const id = window.MBB_AUTH && window.MBB_AUTH.userId;
+      if (!id) return;
+      try {
+        await navigator.clipboard.writeText(id);
+        copyButton.textContent = "ID copied";
+        setTimeout(() => { copyButton.textContent = "Copy profile ID"; }, 1800);
+      } catch {
+        copyButton.textContent = "Copy unavailable";
+      }
+    });
+  }
+
   async function start() {
     if (!window.supabase || typeof window.supabase.createClient !== "function") {
       setStatus("Sign-in library unavailable", "error");
