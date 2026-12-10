@@ -11,7 +11,7 @@
   const state = {
     active:false, watchId:null, startedAt:0, elapsedBeforePause:0, lastPosition:null,
     lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0,
-    maxKmh:0, timerId:null, db:null, rides:[], deferredInstall:null, mapCanvas:null, mapCtx:null, mapPoints:[], mapReady:false, mapZoom:1
+    maxKmh:0, timerId:null, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapAccuracyCircle:null, mapPoints:[], mapReady:false
   };
   function deviceCountry() {
     const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
@@ -55,49 +55,42 @@
     const x=Math.sin(dLat/2)**2+Math.cos(toRad(a.latitude))*Math.cos(toRad(b.latitude))*Math.sin(dLon/2)**2;
     return 6371000*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
   }
-  function drawOwnMap() {
-    const canvas=state.mapCanvas,ctx=state.mapCtx;
-    if(!canvas||!ctx)return;
-    const rect=canvas.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1);
-    const width=Math.max(1,rect.width),height=Math.max(1,rect.height);
-    canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
-    ctx.fillStyle="#10231f";ctx.fillRect(0,0,width,height);
-    const step=40;ctx.lineWidth=1;ctx.strokeStyle="rgba(165,241,193,.075)";
-    for(let x=(width/2)%step;x<width;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
-    for(let y=(height/2)%step;y<height;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
-    ctx.strokeStyle="rgba(165,241,193,.14)";ctx.beginPath();ctx.moveTo(width/2,0);ctx.lineTo(width/2,height);ctx.moveTo(0,height/2);ctx.lineTo(width,height/2);ctx.stroke();
-    const latest=state.mapPoints[state.mapPoints.length-1];
-    if(latest){
-      const center={latitude:latest[0],longitude:latest[1]},latScale=111320,lonScale=111320*Math.cos(toRad(center.latitude));
-      const project=p=>({x:width/2+(p[1]-center.longitude)*lonScale*state.mapZoom,y:height/2-(p[0]-center.latitude)*latScale*state.mapZoom});
-      if(state.gpsAccuracy!=null){const radius=Math.min(Math.max(5,state.gpsAccuracy)*state.mapZoom,Math.max(width,height));ctx.beginPath();ctx.arc(width/2,height/2,radius,0,Math.PI*2);ctx.fillStyle="rgba(66,217,154,.10)";ctx.fill();ctx.strokeStyle="rgba(66,217,154,.55)";ctx.lineWidth=1.5;ctx.stroke();}
-      if(state.mapPoints.length>1){ctx.beginPath();state.mapPoints.forEach((p,i)=>{const q=project(p);if(i===0)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);});ctx.lineCap="round";ctx.lineJoin="round";ctx.strokeStyle="rgba(165,241,193,.18)";ctx.lineWidth=9;ctx.stroke();ctx.strokeStyle="#a5f1c1";ctx.lineWidth=3.5;ctx.stroke();}
-      ctx.beginPath();ctx.arc(width/2,height/2,16,0,Math.PI*2);ctx.fillStyle="rgba(66,217,154,.20)";ctx.fill();ctx.beginPath();ctx.arc(width/2,height/2,8,0,Math.PI*2);ctx.fillStyle="#a5f1c1";ctx.fill();ctx.strokeStyle="#10231f";ctx.lineWidth=3;ctx.stroke();
-      ctx.font="12px system-ui";ctx.fillStyle="#dff5e5";ctx.textAlign="left";ctx.fillText("YOU",width/2+20,height/2+4);
-      const metres=100/state.mapZoom,nice=Math.pow(10,Math.floor(Math.log10(metres))),scaleValue=Math.max(1,Math.round(metres/nice))*nice,scalePx=scaleValue*state.mapZoom;
-      ctx.strokeStyle="#a5f1c1";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(18,height-22);ctx.lineTo(18+scalePx,height-22);ctx.moveTo(18,height-27);ctx.lineTo(18,height-17);ctx.moveTo(18+scalePx,height-27);ctx.lineTo(18+scalePx,height-17);ctx.stroke();
-      ctx.font="10px monospace";ctx.fillStyle="#a5f1c1";ctx.textAlign="left";ctx.fillText(scaleValue>=1000?(scaleValue/1000)+" km":scaleValue+" m",18,height-31);
-      ctx.font="11px monospace";ctx.textAlign="right";ctx.fillStyle="#9bb5a8";ctx.fillText("N ↑",width-16,22);
-    } else {ctx.textAlign="center";ctx.fillStyle="#a5f1c1";ctx.font="14px system-ui";ctx.fillText("YOUR GPS MAP",width/2,height/2-8);ctx.fillStyle="#8ba295";ctx.font="11px system-ui";ctx.fillText("Start a ride to place your marker",width/2,height/2+16);ctx.fillText("Offline · no map tiles · no tracking upload",width/2,height/2+38);}
-  }
   function updateRideMap(latitude,longitude,accuracy) {
-    if(!state.mapReady)return;
-    state.mapPoints.push([latitude,longitude]);if(state.mapPoints.length>1500)state.mapPoints.shift();
-    state.gpsAccuracy=accuracy;drawOwnMap();
+    if(!state.mapReady||!state.map)return;
+    const point=[latitude,longitude];
+    state.mapPoints.push(point);
+    if(state.mapPoints.length>1500)state.mapPoints.shift();
+    if(!state.mapMarker){
+      state.mapMarker=L.marker(point,{icon:L.divIcon({className:"rider-marker-wrap",html:"<span class=\"rider-marker\">🚴</span>",iconSize:[46,46],iconAnchor:[23,23]}),title:"Your live location",alt:"Your location"}).addTo(state.map);
+      state.mapTrack=L.polyline(state.mapPoints,{color:"#a5f1c1",weight:5,opacity:.9,lineCap:"round",lineJoin:"round"}).addTo(state.map);
+      state.mapAccuracyCircle=L.circle(point,{radius:Math.max(accuracy||15,5),color:"#42d99a",weight:1,fillColor:"#42d99a",fillOpacity:.10}).addTo(state.map);
+      state.map.setView(point,18);
+    } else {
+      state.mapMarker.setLatLng(point);
+      state.mapTrack.setLatLngs(state.mapPoints);
+      if(state.mapAccuracyCircle)state.mapAccuracyCircle.setLatLng(point).setRadius(Math.max(accuracy||15,5));
+      state.map.panTo(point,{animate:true,duration:.45});
+    }
     $("mapStatus").textContent=accuracy==null?"GPS position":"GPS · ±"+Math.round(accuracy)+" m";
   }
   function initRideMap() {
-    const el=$("rideMap");if(!el)return;
-    state.mapCanvas=document.createElement("canvas");state.mapCanvas.className="own-map-canvas";
-    state.mapCanvas.setAttribute("role","img");state.mapCanvas.setAttribute("aria-label","Offline GPS map showing your live position and recorded route");
-    el.replaceChildren(state.mapCanvas);state.mapCtx=state.mapCanvas.getContext("2d");state.mapReady=!!state.mapCtx;
-    if(!state.mapReady){el.textContent="Your browser could not start the built-in map.";return;}
-    $("mapStatus").textContent="Offline map · waiting for GPS";
-    $("mapZoomIn").addEventListener("click",()=>{state.mapZoom=Math.min(8,state.mapZoom*1.35);drawOwnMap();});
-    $("mapZoomOut").addEventListener("click",()=>{state.mapZoom=Math.max(.25,state.mapZoom/1.35);drawOwnMap();});
-    $("mapRecenter").addEventListener("click",drawOwnMap);
-    if("ResizeObserver" in window)new ResizeObserver(drawOwnMap).observe(el);else window.addEventListener("resize",drawOwnMap);
-    drawOwnMap();
+    const el=$("rideMap");
+    if(!el)return;
+    if(!window.L){
+      $("mapStatus").textContent="Map library unavailable";
+      el.innerHTML='<div class="map-placeholder">Street map unavailable. GPS ride tracking can still work.</div>';
+      return;
+    }
+    state.map=L.map(el,{zoomControl:true,scrollWheelZoom:true,preferCanvas:true}).setView([-34.9285,138.6007],13);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+      minZoom:2,maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
+    }).addTo(state.map);
+    state.mapReady=true;
+    $("mapStatus").textContent="Street map · waiting for GPS";
+    $("mapZoomIn").addEventListener("click",()=>state.map&&state.map.zoomIn());
+    $("mapZoomOut").addEventListener("click",()=>state.map&&state.map.zoomOut());
+    $("mapRecenter").addEventListener("click",()=>{if(state.mapMarker)state.map.setView(state.mapMarker.getLatLng(),Math.max(18,state.map.getZoom()));});
+    window.setTimeout(()=>state.map&&state.map.invalidateSize(),180);
   }
   function openDatabase() {
     return new Promise((resolve,reject)=>{
@@ -234,7 +227,7 @@
     if (state.active) return;
     if (!("geolocation" in navigator)) { setStatus("Unavailable","This browser does not support GPS location."); setTrust("error","GPS unavailable"); return; }
     if (!window.isSecureContext) { setStatus("Secure connection needed","GPS requires HTTPS or localhost. Open the GitHub Pages HTTPS site."); setTrust("error","HTTPS needed"); return; }
-    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastFixAt=0; state.mapPoints=[]; drawOwnMap();
+    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastFixAt=0; state.mapPoints=[]; if(state.mapTrack)state.mapTrack.setLatLngs([]); if(state.mapMarker){state.map.removeLayer(state.mapMarker);state.mapMarker=null;} if(state.mapAccuracyCircle){state.map.removeLayer(state.mapAccuracyCircle);state.mapAccuracyCircle=null;}
     state.gpsAccuracy=null; state.speedSamples=[]; state.speedKmh=null; state.distanceM=0; state.maxKmh=0; state.elapsedBeforePause=0;
     $("startButton").disabled=true; $("stopButton").disabled=false;
     setTrust("waiting","GPS waiting"); setStatus("GPS starting","Waiting for GPS… keep your phone secured and stay aware of traffic.");
