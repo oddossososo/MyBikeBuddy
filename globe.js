@@ -1,0 +1,86 @@
+(() => {
+  "use strict";
+  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null;
+  const el=()=>document.getElementById("rideGlobe");
+  function status(message){const node=document.getElementById("mapStatus");if(node)node.textContent=message;}
+  function init(){
+    const host=el();
+    if(!host||!window.Cesium){status("3D library unavailable · using 2D map");return false;}
+    try{
+      viewer=new Cesium.Viewer(host,{
+        animation:false,timeline:false,baseLayerPicker:false,geocoder:false,
+        homeButton:false,sceneModePicker:false,navigationHelpButton:false,
+        fullscreenButton:false,infoBox:false,selectionIndicator:false,
+        baseLayer:false,terrainProvider:new Cesium.EllipsoidTerrainProvider(),
+        scene3DOnly:true,shouldAnimate:false
+      });
+      viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+        url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        credit:"Imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community",
+        maximumLevel:19
+      }));
+      viewer.scene.globe.show=true;
+      viewer.scene.globe.enableLighting=true;
+      viewer.scene.globe.depthTestAgainstTerrain=false;
+      viewer.scene.screenSpaceCameraController.minimumZoomDistance=35;
+      viewer.scene.screenSpaceCameraController.maximumZoomDistance=20000000;
+      route=viewer.entities.add({polyline:{positions:[],width:5,material:Cesium.Color.fromCssColorString("#24d18a"),clampToGround:false}});
+      marker=viewer.entities.add({
+        position:Cesium.Cartesian3.fromDegrees(138.6007,-34.9285,12),
+        point:{pixelSize:13,color:Cesium.Color.fromCssColorString("#a5f1c1"),outlineColor:Cesium.Color.WHITE,outlineWidth:3,heightReference:Cesium.HeightReference.CLAMP_TO_GROUND},
+        label:{text:"YOU",font:"bold 12px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-25),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}
+      });
+      viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(138.6007,-34.9285,2200),orientation:{heading:0,pitch:Cesium.Math.toRadians(-48),roll:0}});
+      viewer.scene.postRender.addEventListener(()=>{if(visible){}});
+      status("3D globe · satellite imagery");
+      return true;
+    }catch(error){console.error("MyBikeBuddy 3D map:",error);status("3D map failed · using 2D map");return false;}
+  }
+  function update(latitude,longitude,accuracy,points,follow=true){
+    if(!viewer||!Number.isFinite(latitude)||!Number.isFinite(longitude))return;
+    lastPosition={latitude,longitude};
+    const position=Cesium.Cartesian3.fromDegrees(longitude,latitude,12);
+    marker.position=position;
+    const coords=(points||[]).map(p=>Cesium.Cartesian3.fromDegrees(p[1],p[0],8));
+    if(coords.length<2)coords.push(position);
+    route.polyline.positions=coords;
+    if(follow&&visible){
+      viewer.camera.cancelFlight();
+      viewer.camera.flyTo({
+        destination:Cesium.Cartesian3.fromDegrees(longitude,latitude,Math.max(180,Math.min(1800,(viewer.camera.positionCartographic.height||900)*.9))),
+        orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-48),roll:0},
+        duration:.65
+      });
+    }
+    if(accuracyRing){
+      viewer.entities.remove(accuracyRing);accuracyRing=null;
+    }
+    if(Number.isFinite(accuracy)&&accuracy>0&&accuracy<500){
+      accuracyRing=viewer.entities.add({position:Cesium.Cartesian3.fromDegrees(longitude,latitude),ellipse:{
+        semiMajorAxis:accuracy,semiMinorAxis:accuracy,height:2,
+        material:Cesium.Color.fromCssColorString("#42d99a").withAlpha(.13),
+        outline:true,outlineColor:Cesium.Color.fromCssColorString("#24b878").withAlpha(.65)
+      }});
+    }
+  }
+  function setVisible(value){
+    visible=!!value;
+    const host=el(),map=document.getElementById("rideMap"),button=document.getElementById("map3dToggle");
+    if(host)host.hidden=!visible;
+    if(map)map.hidden=visible;
+    if(button){button.textContent=visible?"2D map":"3D globe";button.setAttribute("aria-pressed",String(visible));}
+    if(visible){
+      if(!viewer)init();
+      if(viewer){
+        requestAnimationFrame(()=>{viewer.resize();if(lastPosition)update(lastPosition.latitude,lastPosition.longitude,null,[],false);});
+        status("3D globe · satellite imagery");
+      }
+    }else{
+      const mapStatus=document.getElementById("mapStatus");
+      if(mapStatus)mapStatus.textContent="Satellite · 2D map";
+      if(window.maplibregl&&window.myBikeBuddyMapResize)window.myBikeBuddyMapResize();
+    }
+  }
+  window.myBikeBuddyGlobe={init,update,setVisible,get visible(){return visible;}};
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
