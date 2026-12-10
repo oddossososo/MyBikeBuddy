@@ -62,13 +62,12 @@
           <button class="button button-secondary" id="readCoachButton" type="button">Read coach insight</button>
         </div>
         <details class="voice-settings"><summary>Kokoro voice settings</summary>
-          <p>Enter your HTTPS Kokoro / fastkokoro OpenAI-compatible speech endpoint. Leave blank for your device voice.</p>
-          <input id="kokoroEndpoint" type="url" placeholder="https://your-host/v1/audio/speech">
+          <p>Kokoro runs directly in your browser. No server URL or API key is needed. The model downloads the first time you test it and is cached by your browser.</p>
           <label for="kokoroVoice">Voice</label>
           <select id="kokoroVoice"><option>af_heart</option><option>af_bella</option><option>af_nicole</option><option>am_michael</option><option>am_fenrir</option><option>bf_emma</option></select>
           <button class="button button-secondary" id="saveVoiceSettings" type="button">Save settings</button>
         </details>
-        <p class="coach-note" id="voiceStatus" role="status">Device voice ready. Connect a Kokoro endpoint for Kokoro-82M speech.</p>
+        <p class="coach-note" id="voiceStatus" role="status">Kokoro runs on this device. Tap Test voice to load the model.</p>
       </section>
 
       <section class="panel settings-panel" aria-label="Regional settings">
