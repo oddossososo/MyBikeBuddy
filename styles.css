@@ -27,3 +27,12 @@
 @media(max-width:560px){.ride-map{height:290px}}
 
 .rider-marker{display:grid;place-items:center;width:44px;height:44px;border:3px solid #0b1513;border-radius:50%;background:#a5f1c1;color:#10231f;font-size:25px;box-shadow:0 3px 16px rgba(0,0,0,.45);cursor:default}
+
+/* High-visibility live location marker */
+.rider-marker{position:relative;display:grid;place-items:center;width:54px;height:54px;border:3px solid #f4fff5;border-radius:50%;background:linear-gradient(145deg,#c8ffdc,#65d99a);color:#10231f;font-size:29px;box-shadow:0 0 0 5px rgba(36,184,120,.24),0 5px 22px rgba(0,0,0,.62);z-index:3}
+.rider-marker-icon{position:relative;z-index:2;line-height:1}
+.rider-marker-pulse{position:absolute;inset:-9px;border:2px solid #72e5a7;border-radius:50%;animation:rider-pulse 1.8s ease-out infinite;pointer-events:none}
+.rider-marker-label{position:absolute;left:50%;bottom:calc(100% + 13px);transform:translateX(-50%);padding:5px 9px;border:1px solid rgba(255,255,255,.85);border-radius:7px;background:#10231f;color:#eafff0;font:800 10px 'DM Mono',monospace;letter-spacing:1.5px;box-shadow:0 3px 12px rgba(0,0,0,.4);white-space:nowrap}
+.rider-marker-label:after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#10231f}
+@keyframes rider-pulse{0%{transform:scale(.72);opacity:.9}100%{transform:scale(1.55);opacity:0}}
+@media(prefers-reduced-motion:reduce){.rider-marker-pulse{animation:none;opacity:.45}}
