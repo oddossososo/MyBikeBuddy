@@ -23,9 +23,7 @@
 .map-panel{margin:0 0 14px}.map-help{margin:12px 0;color:#8ba295;font-size:11px;line-height:1.5}
 .ride-map{height:340px;min-height:260px;border:1px solid var(--line);border-radius:15px;overflow:hidden;background:#172a25;z-index:0}
 .map-attribution{margin:8px 2px 0;text-align:right;color:#81998a;font-size:9px}
-.map-attribution a{color:#a5f1c1}.map-placeholder{height:100%;display:grid;place-items:center;padding:20px;text-align:center;color:#9aafa4;font-size:12px}
-.leaflet-container{font-family:Manrope,system-ui,sans-serif;background:#172a25}
-.leaflet-control-attribution{font-size:9px!important}
+.map-tools{display:flex;align-items:center;gap:7px;margin:0 0 9px}.map-tools button{min-width:36px;height:34px;border:1px solid var(--line);border-radius:9px;background:#1b342d;color:#dff5e5;font:600 15px Manrope,system-ui;cursor:pointer}.map-tools button:active{transform:scale(.96)}.map-tools span{margin-left:auto;color:#a5f1c1;font:9px monospace;letter-spacing:.08em}.own-map-canvas{display:block;width:100%;height:100%;}
 @media(max-width:560px){.ride-map{height:290px}}
 
 .rider-marker-wrap{background:transparent;border:0}
