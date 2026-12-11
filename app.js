@@ -20,7 +20,7 @@
     wakeLock:null, startedAt:0, elapsedBeforePause:0, lastPosition:null, lastAcceptedSpeedMps:null,
     lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0, maxKmh:0,
     elevationGainM:0, elevationLossM:0, filteredAltitude:null, previousFilteredAltitude:null,
-    timerId:null, dialScaleMax:20, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapAccuracyCircle:null, mapPoints:[], routeSamples:[], mapReady:false, mapAnimationFrame:null, gaugeAnimationFrame:null, gaugeWidth:0
+    timerId:null, dialScaleMax:20, dialScaleTarget:20, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapAccuracyCircle:null, mapPoints:[], routeSamples:[], mapReady:false, mapAnimationFrame:null, gaugeAnimationFrame:null, gaugeWidth:0
   };
   function deviceCountry() {
     const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
@@ -527,11 +527,10 @@
     const displaySpeed=state.speedKmh===null?0:shownSpeed(state.speedKmh);
     // Grow the dial from the ride's peak speed, easing the range outward.
     // Extra headroom prevents the needle jumping backwards at scale boundaries.
-    const currentScale=state.dialScaleMax||20;
-    const targetScale=Math.max(20,Math.ceil(Math.max(0,shownSpeed(state.maxKmh)-currentScale*0.88)/10)*10+currentScale);
-    const nextScale=targetScale>currentScale?Math.min(targetScale,currentScale+10):currentScale;
-    state.dialScaleMax += (nextScale-state.dialScaleMax)*0.16;
-    if (Math.abs(nextScale-state.dialScaleMax)<0.08) state.dialScaleMax=nextScale;
+    if (shownSpeed(state.maxKmh)>=state.dialScaleTarget*0.88) state.dialScaleTarget+=10;
+    const targetScale=Math.max(20,state.dialScaleTarget);
+    state.dialScaleMax += (targetScale-state.dialScaleMax)*0.16;
+    if (Math.abs(targetScale-state.dialScaleMax)<0.08) state.dialScaleMax=targetScale;
     const scaleMax=state.dialScaleMax;
     const ratio=Math.max(0,Math.min(1,displaySpeed/scaleMax));
     const needleAngle=-90+ratio*180;
