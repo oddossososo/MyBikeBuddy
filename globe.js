@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[], cameraHeight=550, zoomFloor=450, lastBackoffAt=0, terrainReady=false, buildingsReady=false;
+  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[], cameraHeight=1200, zoomFloor=900, lastBackoffAt=0, terrainReady=false, buildingsReady=false;
   function backOffFromMissingTiles(source){
     if(!viewer)return;
     const height=viewer.camera.positionCartographic.height||cameraHeight;
@@ -93,8 +93,8 @@
       // Stream worldwide Overture / OpenStreetMap-derived 3D building meshes.
       // This is real 3D geometry (not flat grey footprint extrusions).
       Cesium.Cesium3DTileset.fromUrl("https://buildings.reearth.land/tileset.json",{
-        maximumScreenSpaceError:4,
-        maximumNumberOfLoadedTiles:700
+        maximumScreenSpaceError:2.5,
+        maximumNumberOfLoadedTiles:900
       }).then(buildings=>{
         if(!viewer)return;
         // Cesium defaults unstyled 3D Tiles features to pure white. Apply a
@@ -158,7 +158,7 @@
       viewer.resolutionScale=Math.min(window.devicePixelRatio||1,2);
       viewer.scene.msaaSamples=4;
       viewer.scene.globe.maximumScreenSpaceError=2;
-      viewer.scene.screenSpaceCameraController.minimumZoomDistance=450;
+      viewer.scene.screenSpaceCameraController.minimumZoomDistance=900;
       viewer.scene.screenSpaceCameraController.maximumZoomDistance=20000000;
 
       route=viewer.entities.add({polyline:{positions:[],width:5,material:Cesium.Color.fromCssColorString("#24d18a"),clampToGround:true}});
@@ -215,7 +215,7 @@
   }
   function recenter(){
     if(!viewer||!lastPosition)return;
-    cameraHeight=Math.max(550,zoomFloor);
+    cameraHeight=Math.max(1200,zoomFloor);
     viewer.camera.flyTo({
       destination:Cesium.Cartesian3.fromDegrees(lastPosition.longitude,lastPosition.latitude,cameraHeight),
       orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-48),roll:0},
