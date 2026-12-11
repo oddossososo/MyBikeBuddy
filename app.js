@@ -250,6 +250,16 @@
       });
       $("map3dToggle").addEventListener("click",()=>{
         if(!window.myBikeBuddyGlobe){$("mapStatus").textContent="3D map library unavailable";return;}
+        // Sync the latest 2D GPS fix before showing the globe.
+        if(state.lastPosition){
+          window.myBikeBuddyGlobe.update(
+            state.lastPosition.latitude,
+            state.lastPosition.longitude,
+            state.gpsAccuracy,
+            state.mapPoints,
+            false
+          );
+        }
         window.myBikeBuddyGlobe.setVisible(!window.myBikeBuddyGlobe.visible);
       });
       $("mapZoomIn").addEventListener("click",()=>{
