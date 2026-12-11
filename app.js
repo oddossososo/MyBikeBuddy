@@ -19,7 +19,7 @@
     wakeLock:null, startedAt:0, elapsedBeforePause:0, lastPosition:null, lastAcceptedSpeedMps:null,
     lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0, maxKmh:0,
     elevationGainM:0, elevationLossM:0, filteredAltitude:null, previousFilteredAltitude:null,
-    timerId:null, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapAccuracyCircle:null, mapPoints:[], mapReady:false, mapAnimationFrame:null, gaugeAnimationFrame:null, gaugeWidth:0
+    timerId:null, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapAccuracyCircle:null, mapPoints:[], routeSamples:[], mapReady:false, mapAnimationFrame:null, gaugeAnimationFrame:null, gaugeWidth:0
   };
   function deviceCountry() {
     const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
@@ -112,18 +112,82 @@
     };
     state.mapAnimationFrame=requestAnimationFrame(frame);
   }
-  function updateRideMap(latitude,longitude,accuracy) {
+  function updateRideMap(latitude,longitude,accuracy,altitude=null,timestamp=Date.now()) {
     const previous=state.mapPoints[state.mapPoints.length-1];
     if(!previous||previous[0]!==latitude||previous[1]!==longitude){
       state.mapPoints.push([latitude,longitude]);
       if(state.mapPoints.length>1500)state.mapPoints.shift();
     }
+    const prior=state.routeSamples[state.routeSamples.length-1];
+    let cumulative=prior?prior[4]:0;
+    if(prior)cumulative+=haversine({latitude:prior[0],longitude:prior[1]},{latitude,longitude});
+    const sample=[latitude,longitude,Number.isFinite(altitude)?altitude:null,timestamp,cumulative];
+    if(!prior||prior[0]!==latitude||prior[1]!==longitude)state.routeSamples.push(sample);
+    if(state.routeSamples.length>1500)state.routeSamples.shift();
     state.gpsAccuracy=accuracy;
+    renderRouteIntelligence();
     animateMapMarker(latitude,longitude);
     const area=state.map&&state.map.getSource("gps-accuracy");
     if(area)area.setData(makeAccuracyGeoJSON(latitude,longitude,accuracy||15));
     $("mapStatus").textContent=accuracy==null?"GPS position":"GPS · ±"+Math.round(accuracy)+" m";
     if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(latitude,longitude,accuracy,state.mapPoints,true);
+  }
+  function renderRouteIntelligence(){
+    const samples=state.routeSamples||[];
+    const altitudeSamples=samples.filter(p=>Number.isFinite(p[2]));
+    const distance=state.distanceM||0;
+    const elapsed=elapsedSeconds();
+    const avgSpeed=elapsed>0&&distance>0?distance/elapsed:0;
+    const eta=avgSpeed>0.6?Math.round(distance/avgSpeed):0;
+    const etaNode=$("routeEta"),gainNode=$("routeGain"),gradeNode=$("routeGrade"),canvas=$("routeProfile");
+    if(etaNode)etaNode.textContent=eta?formatDuration(eta):"—";
+    if(gainNode)gainNode.textContent=Math.round(state.elevationGainM||0)+" m";
+    let grade=0;
+    if(altitudeSamples.length>1){
+      const first=altitudeSamples[0],last=altitudeSamples[altitudeSamples.length-1];
+      const run=Math.max(1,(last[4]||0)-(first[4]||0));
+      grade=((last[2]-first[2])/run)*100;
+    }
+    if(gradeNode)gradeNode.textContent=altitudeSamples.length>1?(grade.toFixed(1)+"%"):"—";
+    if(!canvas)return;
+    const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
+    ctx.clearRect(0,0,w,h);
+    ctx.strokeStyle="rgba(165,241,193,.13)";ctx.lineWidth=1;
+    for(let i=1;i<4;i++){const y=i*h/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+    if(altitudeSamples.length<2){
+      ctx.fillStyle="#91aa9a";ctx.font="12px Manrope, sans-serif";ctx.textAlign="center";
+      ctx.fillText("Elevation profile appears when GPS altitude is available",w/2,h/2);return;
+    }
+    const values=altitudeSamples.map(p=>p[2]),min=Math.min(...values),max=Math.max(...values),span=Math.max(2,max-min);
+    const left=12,right=w-12,top=14,bottom=h-22;
+    const points=altitudeSamples.map((p,i)=>({x:left+(right-left)*i/(altitudeSamples.length-1),y:bottom-(p[2]-min)/span*(bottom-top)}));
+    const gradient=ctx.createLinearGradient(0,top,0,bottom);gradient.addColorStop(0,"rgba(165,241,193,.42)");gradient.addColorStop(1,"rgba(165,241,193,.015)");
+    ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.lineTo(right,bottom);ctx.lineTo(left,bottom);ctx.closePath();ctx.fillStyle=gradient;ctx.fill();
+    ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.strokeStyle="#a5f1c1";ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle="#91aa9a";ctx.font="10px DM Mono, monospace";ctx.textAlign="left";ctx.fillText(Math.round(max)+" m",left,h-5);ctx.textAlign="right";ctx.fillText(Math.round(min)+" m",right,h-5);
+  }
+  function showSavedRideRoute(ride){
+    if(!ride||!Array.isArray(ride.routeSamples)||ride.routeSamples.length<2){toast("This older ride has no saved route points");return;}
+    state.routeSamples=ride.routeSamples.slice();
+    state.mapPoints=ride.routeSamples.map(p=>[p[0],p[1]]);
+    state.distanceM=ride.distanceMetres||0;
+    state.elevationGainM=ride.elevationGainM||0;
+    state.elapsedBeforePause=ride.durationSeconds||0;
+    state.startedAt=Date.now();
+    if(state.mapReady&&state.map){
+      const source=state.map.getSource("ride-route");
+      if(source)source.setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:state.mapPoints.map(p=>[p[1],p[0]])}});
+      const last=state.mapPoints[state.mapPoints.length-1];
+      state.map.easeTo({center:[last[1],last[0]],zoom:15.5,pitch:55,duration:650});
+    }
+    if(window.myBikeBuddyGlobe){
+      const last=state.mapPoints[state.mapPoints.length-1];
+      window.myBikeBuddyGlobe.update(last[0],last[1],null,state.mapPoints,false);
+      if(window.myBikeBuddyGlobe.visible)window.myBikeBuddyGlobe.recenter();
+    }
+    renderRouteIntelligence();
+    $("mapStatus").textContent="Saved ride replay · "+new Date(ride.endedAt).toLocaleDateString();
+    $("mapPanel")?.scrollIntoView({behavior:"smooth",block:"center"});
   }
   function initRideMap() {
     const el=$("rideMap");
@@ -444,8 +508,8 @@
       $("gpsMessage").textContent="Weak GPS fix. Move into an open area and enable Precise Location.";
       updateDisplay(); return;
     }
-    updateRideMap(c.latitude,c.longitude,accuracy);
     updateElevation(c.altitude);
+    updateRideMap(c.latitude,c.longitude,accuracy,state.filteredAltitude,current.timestamp);
     const previous=state.lastPosition;
     const nativeSpeed=Number.isFinite(c.speed)&&c.speed>=0?c.speed:null;
     let derivedSpeed=null, deltaMetres=0, seconds=0;
@@ -507,7 +571,7 @@
     if (state.active) return;
     if (!("geolocation" in navigator)) { setStatus("Unavailable","This browser does not support GPS location."); setTrust("error","GPS unavailable"); return; }
     if (!window.isSecureContext) { setStatus("Secure connection needed","GPS requires HTTPS or localhost. Open the GitHub Pages HTTPS site."); setTrust("error","HTTPS needed"); return; }
-    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastAcceptedSpeedMps=null; state.lastFixAt=0; state.mapPoints=[];
+    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastAcceptedSpeedMps=null; state.lastFixAt=0; state.mapPoints=[]; state.routeSamples=[]; renderRouteIntelligence();
     if(state.mapMarker){state.mapMarker.remove();state.mapMarker=null;}
     if(state.map&&state.map.getSource("ride-route"))state.map.getSource("ride-route").setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}});
     if(state.map&&state.map.getSource("gps-accuracy"))state.map.getSource("gps-accuracy").setData({type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}});
@@ -531,9 +595,10 @@
     const duration=state.elapsedBeforePause;
     const ride={startedAt:state.startedAt,endedAt:Date.now(),durationSeconds:Math.round(duration),
       distanceMetres:Math.round(state.distanceM),averageKmh:duration>0?Number((state.distanceM/duration*3.6).toFixed(1)):0,maxKmh:Number(state.maxKmh.toFixed(1)),
-      elevationGainM:Math.round(state.elevationGainM),elevationLossM:Math.round(state.elevationLossM)};
+      elevationGainM:Math.round(state.elevationGainM),elevationLossM:Math.round(state.elevationLossM),routeSamples:state.routeSamples.slice()};
     $("startButton").disabled=false; $("stopButton").disabled=true;
     state.speedKmh=null; state.speedSamples=[]; state.lastPosition=null; updateDisplay();
+    renderRouteIntelligence();
     if (ride.durationSeconds<3&&ride.distanceMetres<10) { setTrust("waiting","GPS waiting"); setStatus("Ready","Ride was too short to save. Start again when you're ready."); return; }
     try {
       await dbRequest("readwrite",store=>store.add(ride)); await loadRides();
@@ -561,7 +626,9 @@
       const small=document.createElement("small"); small.textContent="DISTANCE"; total.append(small);
       const remove=document.createElement("button"); remove.className="delete-ride"; remove.type="button"; remove.textContent="Delete";
       remove.setAttribute("aria-label","Delete ride from "+date.textContent); remove.addEventListener("click",()=>deleteRide(ride.id));
-      row.append(info,total,remove); list.append(row);
+      const replay=document.createElement("button"); replay.className="delete-ride"; replay.type="button"; replay.textContent="Replay route";
+      replay.addEventListener("click",()=>showSavedRideRoute(ride));
+      row.append(info,total,remove,replay); list.append(row);
     });
   }
   async function deleteRide(id) {
