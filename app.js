@@ -198,7 +198,7 @@
       return;
     }
 
-    const satelliteStyle={version:8,sources:{imagery:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,attribution:"Imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community"}},layers:[{id:"satellite-imagery",type:"raster",source:"imagery"}]};
+    const satelliteStyle="https://tiles.openfreemap.org/styles/bright"; // Google-Maps-inspired vector street map: roads, parks, water, labels and places.
     let styleLoaded=false;
     const showMapError=message=>{
       $("mapStatus").textContent="Map loading issue";
@@ -211,7 +211,7 @@
         center:[138.6007,-34.9285],
         zoom:16,
         minZoom:3,
-        maxZoom:18,
+        maxZoom:20,
         pitch:58,
         maxPitch:75,
         bearing:0,
@@ -227,35 +227,7 @@
       if (state.map.dragRotate) state.map.dragRotate.enable();
       state.map.on("load",()=>{
         styleLoaded=true;
-        // OpenStreetMap vector footprints provide real building outlines and height attributes.
-        if(!state.map.getSource("openfreemap-buildings")){
-          state.map.addSource("openfreemap-buildings",{
-            type:"vector",
-            url:"https://tiles.openfreemap.org/planet",
-            attribution:"© OpenStreetMap contributors"
-          });
-          state.map.addLayer({
-            id:"3d-buildings",
-            type:"fill-extrusion",
-            source:"openfreemap-buildings",
-            "source-layer":"building",
-            minzoom:15,
-            filter:["!=",["get","hide_3d"],true],
-            paint:{
-              // Use the mapped building colour when available; otherwise use a neutral
-              // architectural tone. OpenMapTiles supplies render_height for OSM footprints.
-              "fill-extrusion-color":["coalesce",["get","colour"],"#c6d0d9"],
-              "fill-extrusion-height":[
-                "interpolate",["linear"],["zoom"],
-                15,0,
-                16,["coalesce",["get","render_height"],5]
-              ],
-              "fill-extrusion-base":["coalesce",["get","render_min_height"],0],
-              "fill-extrusion-opacity":0.98,
-              "fill-extrusion-vertical-gradient":true
-            }
-          });
-        }
+        // The basemap already supplies mapped buildings and labels; keep the map flat and readable.
         if(!state.map.getSource("ride-route")){
           state.map.addSource("ride-route",{type:"geojson",data:{type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}}});
           state.map.addLayer({id:"ride-route-casing",type:"line",source:"ride-route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#10231f","line-width":9,"line-opacity":.7}});
@@ -265,11 +237,11 @@
           state.map.addLayer({id:"gps-accuracy-outline",type:"line",source:"gps-accuracy",paint:{"line-color":"#24b878","line-width":1.5,"line-opacity":.65}});
         }
         state.mapReady=true;
-        $("mapStatus").textContent="Street map · waiting for GPS";
+        $("mapStatus").textContent="Google-style map · waiting for GPS";
         requestAnimationFrame(()=>{state.map.resize();refreshRideMapLayers();});
         // watchPosition retries transient GPS failures and stops after the first good fix.
         if(navigator.geolocation){
-          $("mapStatus").textContent="Satellite view · finding GPS…";
+          $("mapStatus").textContent="Google-style map · finding GPS…";
           let firstFixWatch=null;
           firstFixWatch=navigator.geolocation.watchPosition(position=>{
             if(!state.map||!state.mapReady)return;
@@ -289,7 +261,7 @@
             }
             if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(latitude,longitude,accuracy,state.mapPoints,true);
             $("mapStatus").textContent=Number.isFinite(accuracy)&&accuracy<=25
-              ?"Satellite · GPS ±"+Math.round(accuracy)+" m"
+              ?"Map · GPS ±"+Math.round(accuracy)+" m"
               :"GPS approximate · ±"+Math.round(accuracy||0)+" m · improving…";
             // Keep sampling until a genuinely accurate fix arrives; don't freeze the first coarse/IP estimate.
             if(firstFixWatch!==null&&Number.isFinite(accuracy)&&accuracy<=25){
