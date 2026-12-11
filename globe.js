@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[], cameraHeight=160, zoomFloor=35, lastBackoffAt=0, terrainReady=false, buildingsReady=false;
+  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[], cameraHeight=550, zoomFloor=450, lastBackoffAt=0, terrainReady=false, buildingsReady=false;
   function backOffFromMissingTiles(source){
     if(!viewer)return;
     const height=viewer.camera.positionCartographic.height||cameraHeight;
@@ -93,21 +93,24 @@
       // Stream worldwide Overture / OpenStreetMap-derived 3D building meshes.
       // This is real 3D geometry (not flat grey footprint extrusions).
       Cesium.Cesium3DTileset.fromUrl("https://buildings.reearth.land/tileset.json",{
-        maximumScreenSpaceError:8,
-        maximumNumberOfLoadedTiles:500
+        maximumScreenSpaceError:4,
+        maximumNumberOfLoadedTiles:700
       }).then(buildings=>{
         if(!viewer)return;
         // Cesium defaults unstyled 3D Tiles features to pure white. Apply a
         // restrained class-aware palette using Re:Earth's documented metadata.
         buildings.style=new Cesium.Cesium3DTileStyle({
           color:{conditions:[
-            ['${class} === "house"','color("#c5a98a")'],
-            ['${class} === "apartments"','color("#aeb8b6")'],
-            ['${class} === "industrial"','color("#89999a")'],
-            ['${class} === "commercial"','color("#b5a6a0")'],
-            ['${subtype} === "residential"','color("#b7aa96")'],
-            ['${subtype} === "commercial"','color("#a9aaa3")'],
-            ['true','color("#aeb3ad")']
+            ['${class} === "house"','color("#ddd8cd")'],
+            ['${class} === "apartments"','color("#c2c7c5")'],
+            ['${class} === "industrial"','color("#9da9aa")'],
+            ['${class} === "commercial"','color("#c8c2b8")'],
+            ['${class} === "office"','color("#aebfc2")'],
+            ['${class} === "school"','color("#d2c7ad")'],
+            ['${class} === "hospital"','color("#d8d3cb")'],
+            ['${subtype} === "residential"','color("#d4cec2")'],
+            ['${subtype} === "commercial"','color("#c4c5c0")'],
+            ['true','color("#c9cbc7")']
           ]}
         });
         buildings.shadows=Cesium.ShadowMode.ENABLED;
@@ -155,7 +158,7 @@
       viewer.resolutionScale=Math.min(window.devicePixelRatio||1,2);
       viewer.scene.msaaSamples=4;
       viewer.scene.globe.maximumScreenSpaceError=2;
-      viewer.scene.screenSpaceCameraController.minimumZoomDistance=35;
+      viewer.scene.screenSpaceCameraController.minimumZoomDistance=450;
       viewer.scene.screenSpaceCameraController.maximumZoomDistance=20000000;
 
       route=viewer.entities.add({polyline:{positions:[],width:5,material:Cesium.Color.fromCssColorString("#24d18a"),clampToGround:true}});
@@ -212,7 +215,7 @@
   }
   function recenter(){
     if(!viewer||!lastPosition)return;
-    cameraHeight=Math.max(160,zoomFloor);
+    cameraHeight=Math.max(550,zoomFloor);
     viewer.camera.flyTo({
       destination:Cesium.Cartesian3.fromDegrees(lastPosition.longitude,lastPosition.latitude,cameraHeight),
       orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-48),roll:0},
