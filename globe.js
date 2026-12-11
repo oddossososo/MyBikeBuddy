@@ -1,13 +1,13 @@
 (() => {
   "use strict";
-  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[], cameraHeight=1200, zoomFloor=900, lastBackoffAt=0, terrainReady=false, buildingsReady=false;
+  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[], cameraHeight=160, zoomFloor=35, lastBackoffAt=0, terrainReady=false, buildingsReady=false;
   function backOffFromMissingTiles(source){
     if(!viewer)return;
     const height=viewer.camera.positionCartographic.height||cameraHeight;
     const now=Date.now();
     if(now-lastBackoffAt<2500||height>250000)return;
     lastBackoffAt=now;
-    const nextFloor=Math.min(250000,Math.max(zoomFloor,height*1.65,500));
+    const nextFloor=Math.min(250000,Math.max(zoomFloor,height*1.65,80));
     if(nextFloor<=zoomFloor)return;
     zoomFloor=nextFloor;
     viewer.scene.screenSpaceCameraController.minimumZoomDistance=zoomFloor;
@@ -118,7 +118,7 @@
       viewer.resolutionScale=Math.min(window.devicePixelRatio||1,2);
       viewer.scene.msaaSamples=4;
       viewer.scene.globe.maximumScreenSpaceError=2;
-      viewer.scene.screenSpaceCameraController.minimumZoomDistance=900;
+      viewer.scene.screenSpaceCameraController.minimumZoomDistance=35;
       viewer.scene.screenSpaceCameraController.maximumZoomDistance=20000000;
 
       route=viewer.entities.add({polyline:{positions:[],width:5,material:Cesium.Color.fromCssColorString("#24d18a"),clampToGround:true}});
@@ -175,7 +175,7 @@
   }
   function recenter(){
     if(!viewer||!lastPosition)return;
-    cameraHeight=Math.max(1200,zoomFloor);
+    cameraHeight=Math.max(160,zoomFloor);
     viewer.camera.flyTo({
       destination:Cesium.Cartesian3.fromDegrees(lastPosition.longitude,lastPosition.latitude,cameraHeight),
       orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-48),roll:0},
