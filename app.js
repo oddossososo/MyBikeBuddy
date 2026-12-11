@@ -18,7 +18,7 @@
     active:false, simulation:false, simulationTimer:null, watchId:null, gpsRetryTimer:null, gpsRetryCount:0, gpsPermissionBlocked:false,
     motionEnabled:false, indoorMode:false, stepCount:0, lastStepAt:0, motionPeakArmed:true, stepTimes:[], indoorDistanceM:0, indoorSpeedKmh:0, indoorSpeedTargetKmh:0, gravityBaseline:null, lastGyroMagnitude:0,
     wakeLock:null, startedAt:0, elapsedBeforePause:0, lastPosition:null, lastAcceptedSpeedMps:null,
-    lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0, maxKmh:0,
+    lastFixAt:0, gpsStableSince:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0, maxKmh:0,
     elevationGainM:0, elevationLossM:0, filteredAltitude:null, previousFilteredAltitude:null,
     timerId:null, dialScaleMax:20, dialScaleTarget:20, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapAccuracyCircle:null, mapPoints:[], routeSamples:[], mapReady:false, mapAnimationFrame:null, gaugeAnimationFrame:null, gaugeWidth:0
   };
@@ -424,7 +424,7 @@
     state.indoorMode = enabled;
     state.speedSamples = [];
     state.lastAcceptedSpeedMps = null;
-    state.indoorSpeedKmh = 0; state.indoorSpeedTargetKmh = 0;
+    state.indoorSpeedKmh = 0; state.indoorSpeedTargetKmh = 0; state.gpsStableSince = 0;
     if (enabled) {
       $("gpsMessage").textContent = state.motionEnabled
         ? "Indoor mode · estimating speed and distance from device steps."
@@ -501,14 +501,21 @@
   }
   function updateDisplay() {
     const gpsFresh = !!state.lastFixAt && Date.now()-state.lastFixAt<=8000 && Number.isFinite(state.gpsAccuracy) && state.gpsAccuracy<=MAX_ACCURACY_METRES;
-    if (state.active && !gpsFresh) setIndoorMode(true);
-    else if (state.active && gpsFresh) setIndoorMode(false);
+    if (state.active && !gpsFresh) {
+      state.gpsStableSince=0;
+      setIndoorMode(true);
+    } else if (state.active && gpsFresh) {
+      // A single indoor GPS fix is unreliable. Require a continuous good signal
+      // before switching back, so the indoor step estimate is not repeatedly reset.
+      if (!state.gpsStableSince) state.gpsStableSince=Date.now();
+      if (!state.indoorMode || Date.now()-state.gpsStableSince>=12000) setIndoorMode(false);
+    }
     if (state.active && state.indoorMode) {
       if (!state.motionEnabled) state.speedKmh=null;
       else {
         const now=Date.now(), stepAge=state.lastStepAt?now-state.lastStepAt:Infinity;
         const target=stepAge<=1400?state.indoorSpeedTargetKmh:state.indoorSpeedTargetKmh*Math.max(0,1-(stepAge-1400)/2200);
-        state.indoorSpeedKmh += (target-state.indoorSpeedKmh)*0.28;
+        state.indoorSpeedKmh += (target-state.indoorSpeedKmh)*0.10;
         if (state.indoorSpeedKmh<0.12) state.indoorSpeedKmh=0;
         state.speedKmh=state.indoorSpeedKmh;
         state.maxKmh=Math.max(state.maxKmh,state.speedKmh);
