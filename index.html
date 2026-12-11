@@ -66,6 +66,20 @@
         <p class="gps-message" id="gpsMessage" role="status">GPS is off. Start a ride to request location access.</p>
       </section>
 
+      <details class="panel dev-tools-panel" id="gpsDevTools">
+        <summary><strong>Developer tools · GPS simulator</strong></summary>
+        <p class="coach-note">Temporary test mode. It feeds fake GPS speed into the speedometer; it does not change your device GPS, map location, or save a ride.</p>
+        <div class="voice-controls">
+          <label for="gpsSimSpeed">Test speed</label>
+          <select id="gpsSimSpeed">
+            <option value="10">10 km/h</option><option value="20">20 km/h</option><option value="30" selected>30 km/h</option><option value="50">50 km/h</option><option value="70">70 km/h</option><option value="90">90 km/h</option>
+          </select>
+          <button class="button button-primary" id="gpsSimStart" type="button">Start simulation</button>
+          <button class="button button-secondary" id="gpsSimStop" type="button" disabled>Stop simulation</button>
+        </div>
+        <p class="coach-note">Clearly labelled simulated readings — never use them as real ride data.</p>
+      </details>
+
       <section class="panel voice-panel" aria-label="Coach Kokoro voice assistant">
         <div class="panel-heading"><div><p class="eyebrow">HANDS-FREE RIDE COACH</p><h2>Coach Kokoro</h2></div><span class="coach-spark">♫</span></div>
         <div class="voice-controls">
