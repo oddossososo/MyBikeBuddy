@@ -16,7 +16,7 @@
   const COUNTRY_NAMES = { AU:"Australia", US:"United States", GB:"United Kingdom", CA:"Canada", NZ:"New Zealand", IE:"Ireland", LR:"Liberia" };
   const state = {
     active:false, watchId:null, gpsRetryTimer:null, gpsRetryCount:0, gpsPermissionBlocked:false,
-    motionEnabled:false, indoorMode:false, stepCount:0, lastStepAt:0, motionPeakArmed:true, stepTimes:[], indoorDistanceM:0,
+    motionEnabled:false, indoorMode:false, stepCount:0, lastStepAt:0, motionPeakArmed:true, stepTimes:[], indoorDistanceM:0, gravityBaseline:null, lastGyroMagnitude:0,
     wakeLock:null, startedAt:0, elapsedBeforePause:0, lastPosition:null, lastAcceptedSpeedMps:null,
     lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0, maxKmh:0,
     elevationGainM:0, elevationLossM:0, filteredAltitude:null, previousFilteredAltitude:null,
@@ -437,13 +437,20 @@
     }
   }
   function handleDeviceMotion(event) {
-    if (!state.active || !state.motionEnabled || !state.indoorMode || !event || !event.acceleration) return;
-    const a = event.acceleration;
-    if (![a.x,a.y,a.z].every(Number.isFinite)) return;
-    const magnitude = Math.hypot(a.x,a.y,a.z);
+    if (!state.active || !state.motionEnabled || !state.indoorMode || !event) return;
+    const a = event.acceleration || event.accelerationIncludingGravity;
+    if (!a || ![a.x,a.y,a.z].every(Number.isFinite)) return;
+    const rawMagnitude = Math.hypot(a.x,a.y,a.z);
+    const hasLinearAcceleration = !!event.acceleration;
+    const magnitude = hasLinearAcceleration ? rawMagnitude : (state.gravityBaseline===null ? 0 : Math.abs(rawMagnitude-state.gravityBaseline));
+    if (!hasLinearAcceleration) state.gravityBaseline = state.gravityBaseline===null ? rawMagnitude : state.gravityBaseline*0.92+rawMagnitude*0.08;
+    const rotation = event.rotationRate;
+    const gyroMagnitude = rotation && [rotation.alpha,rotation.beta,rotation.gamma].every(Number.isFinite)
+      ? Math.hypot(rotation.alpha,rotation.beta,rotation.gamma) : 0;
+    state.lastGyroMagnitude = gyroMagnitude;
     const now = Date.now();
     if (magnitude < 1.0) state.motionPeakArmed = true;
-    if (state.motionPeakArmed && magnitude > 1.65 && now - state.lastStepAt > 280) {
+    if (state.motionPeakArmed && magnitude > 1.65 && (gyroMagnitude > 8 || magnitude > 2.4) && now - state.lastStepAt > 280) {
       state.motionPeakArmed = false;
       state.lastStepAt = now;
       state.stepCount++;
