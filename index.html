@@ -44,8 +44,19 @@
           <div class="speed-number" id="speedValue">0.0</div>
           <div class="speed-unit" id="speedUnit">KM/H</div>
         </div>
-        <div class="speed-track"><div class="speed-track-fill" id="speedBar"></div></div>
-        <div class="speed-scale" id="speedScale"><span>0</span><span>15</span><span>30</span><span>45</span><span>60+</span></div>
+        <div class="speedometer" role="img" aria-label="Live speedometer">
+          <svg class="speedometer-dial" viewBox="0 0 300 190" aria-hidden="true">
+            <path class="dial-track" d="M 38 150 A 112 112 0 0 1 262 150"/>
+            <path class="dial-progress" id="dialProgress" d="M 38 150 A 112 112 0 0 1 262 150"/>
+            <g id="dialTicks"></g>
+            <g id="dialNeedle" transform="rotate(-90 150 150)">
+              <path class="dial-needle" d="M 150 150 L 150 48"/>
+              <circle class="dial-hub" cx="150" cy="150" r="9"/>
+            </g>
+            <text class="dial-end-label" x="31" y="174">0</text>
+            <text class="dial-end-label" id="dialMaxLabel" x="269" y="174" text-anchor="end">20</text>
+          </svg>
+        </div>
         <div class="ride-actions">
           <button class="button button-primary" id="startButton"><span>▶</span> Start ride</button>
           <button class="button button-secondary" id="stopButton" disabled>■ Stop & save</button>
