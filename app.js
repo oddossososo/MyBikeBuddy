@@ -15,7 +15,7 @@
   const MPH_COUNTRIES = new Set(["US", "GB", "LR"]);
   const COUNTRY_NAMES = { AU:"Australia", US:"United States", GB:"United Kingdom", CA:"Canada", NZ:"New Zealand", IE:"Ireland", LR:"Liberia" };
   const state = {
-    active:false, watchId:null, gpsRetryTimer:null, gpsRetryCount:0, gpsPermissionBlocked:false,
+    active:false, simulation:false, simulationTimer:null, watchId:null, gpsRetryTimer:null, gpsRetryCount:0, gpsPermissionBlocked:false,
     motionEnabled:false, indoorMode:false, stepCount:0, lastStepAt:0, motionPeakArmed:true, stepTimes:[], indoorDistanceM:0, gravityBaseline:null, lastGyroMagnitude:0,
     wakeLock:null, startedAt:0, elapsedBeforePause:0, lastPosition:null, lastAcceptedSpeedMps:null,
     lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0, maxKmh:0,
@@ -562,6 +562,14 @@
   }
   function onPosition(position) {
     if (!state.active) return;
+    if (state.simulation) {
+      const simulatedSpeed=Number(position.coords.speed)||0;
+      state.lastFixAt=Date.now(); state.gpsAccuracy=1; state.speedKmh=simulatedSpeed*3.6;
+      state.maxKmh=Math.max(state.maxKmh,state.speedKmh);
+      setTrust("good","SIMULATED GPS");
+      $("gpsMessage").textContent="Developer test · simulated GPS speed only · no real location or ride is recorded.";
+      updateDisplay(); return;
+    }
     const c=position.coords;
     if (!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)) return;
     const accuracy=Number.isFinite(c.accuracy)?c.accuracy:null;
@@ -634,6 +642,37 @@
         :"GPS is unavailable. Move outdoors; MyBikeBuddy will retry automatically.");
       scheduleGpsRetry();
     }
+    updateDisplay();
+  }
+  function startGpsSimulation() {
+    if (state.active) { toast("Stop the current ride before starting the simulator"); return; }
+    const target=Math.max(1,Math.min(90,Number($("gpsSimSpeed").value)||30));
+    state.active=true; state.simulation=true; state.startedAt=Date.now();
+    state.lastFixAt=Date.now(); state.gpsAccuracy=1; state.speedKmh=0; state.maxKmh=0;
+    state.speedSamples=[]; state.distanceM=0; state.lastPosition=null;
+    $("startButton").disabled=true; $("stopButton").disabled=true;
+    $("gpsSimStart").disabled=true; $("gpsSimStop").disabled=false;
+    setTrust("good","SIMULATED GPS"); setStatus("GPS simulation","Developer test only — fake speed, no real ride or GPS location.");
+    let current=0;
+    const tick=()=>{
+      current=Math.min(target,current+20);
+      onPosition({timestamp:Date.now(),coords:{latitude:0,longitude:0,accuracy:1,speed:current/3.6}});
+      if(current>=target){clearInterval(state.simulationTimer);state.simulationTimer=null;}
+    };
+    tick();
+    if(current<target)state.simulationTimer=window.setInterval(tick,1000);
+    state.timerId=window.setInterval(updateDisplay,500);
+  }
+  function stopGpsSimulation() {
+    if(!state.simulation)return;
+    if(state.simulationTimer!==null)clearInterval(state.simulationTimer);
+    if(state.timerId!==null)clearInterval(state.timerId);
+    state.simulationTimer=null;state.timerId=null;state.active=false;state.simulation=false;
+    state.speedKmh=null;state.maxKmh=0;state.speedSamples=[];state.lastFixAt=0;state.gpsAccuracy=null;
+    $("startButton").disabled=false; $("stopButton").disabled=true;
+    $("gpsSimStart").disabled=false; $("gpsSimStop").disabled=true;
+    setTrust("waiting","GPS not simulated");setStatus("Ready","Simulation ended. No test ride was saved.");
+    $("gpsMessage").textContent="GPS simulation stopped. Start a real ride when ready.";
     updateDisplay();
   }
   function startRide() {
@@ -725,6 +764,7 @@
   }
   async function init() {
     $("startButton").addEventListener("click",startRide); $("stopButton").addEventListener("click",stopRide);
+    $("gpsSimStart").addEventListener("click",startGpsSimulation); $("gpsSimStop").addEventListener("click",stopGpsSimulation);
     $("retryGpsButton").addEventListener("click",()=>{if(!state.active)return;$("retryGpsButton").hidden=true;state.gpsRetryCount=0;startGpsWatch();});
     document.addEventListener("visibilitychange",()=>{
       if(state.active&&document.visibilityState==="visible") acquireWakeLock();
