@@ -699,7 +699,7 @@
     if(state.mapMarker){state.mapMarker.remove();state.mapMarker=null;}
     if(state.map&&state.map.getSource("ride-route"))state.map.getSource("ride-route").setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}});
     if(state.map&&state.map.getSource("gps-accuracy"))state.map.getSource("gps-accuracy").setData({type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}});
-    state.gpsAccuracy=null; state.speedSamples=[]; state.speedKmh=null; state.distanceM=0; state.maxKmh=0;
+    state.gpsAccuracy=null; state.speedSamples=[]; state.speedKmh=null; state.distanceM=0; state.maxKmh=0; state.dialScaleMax=20; state.dialScaleTarget=20; state.indoorSpeedKmh=0; state.indoorSpeedTargetKmh=0;
     state.elevationGainM=0; state.elevationLossM=0; state.filteredAltitude=null; state.previousFilteredAltitude=null;
     state.elapsedBeforePause=0; state.gpsRetryCount=0; state.gpsPermissionBlocked=false;
     $("startButton").disabled=true; $("stopButton").disabled=false; $("retryGpsButton").hidden=true;
