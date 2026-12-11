@@ -16,6 +16,7 @@
   const COUNTRY_NAMES = { AU:"Australia", US:"United States", GB:"United Kingdom", CA:"Canada", NZ:"New Zealand", IE:"Ireland", LR:"Liberia" };
   const state = {
     active:false, watchId:null, gpsRetryTimer:null, gpsRetryCount:0, gpsPermissionBlocked:false,
+    motionEnabled:false, indoorMode:false, stepCount:0, lastStepAt:0, motionPeakArmed:true, stepTimes:[], indoorDistanceM:0,
     wakeLock:null, startedAt:0, elapsedBeforePause:0, lastPosition:null, lastAcceptedSpeedMps:null,
     lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0, maxKmh:0,
     elevationGainM:0, elevationLossM:0, filteredAltitude:null, previousFilteredAltitude:null,
@@ -420,6 +421,60 @@
     if (lock) { try { await lock.release(); } catch {} }
     setWakeStatus("Screen lock: off");
   }
+  function setIndoorMode(enabled) {
+    if (state.indoorMode === enabled) return;
+    state.indoorMode = enabled;
+    state.speedSamples = [];
+    state.lastAcceptedSpeedMps = null;
+    if (enabled) {
+      $("gpsMessage").textContent = state.motionEnabled
+        ? "Indoor mode · estimating speed and distance from device steps."
+        : "GPS is weak indoors. Motion sensor access is needed for indoor estimates.";
+      setTrust(state.motionEnabled ? "uncertain" : "waiting", state.motionEnabled ? "Indoor estimate" : "Indoor sensors unavailable");
+    } else if (state.active) {
+      state.speedKmh = null;
+      $("gpsMessage").textContent = "GPS signal restored · using GPS speed and route tracking.";
+    }
+  }
+  function handleDeviceMotion(event) {
+    if (!state.active || !state.motionEnabled || !state.indoorMode || !event || !event.acceleration) return;
+    const a = event.acceleration;
+    if (![a.x,a.y,a.z].every(Number.isFinite)) return;
+    const magnitude = Math.hypot(a.x,a.y,a.z);
+    const now = Date.now();
+    if (magnitude < 1.0) state.motionPeakArmed = true;
+    if (state.motionPeakArmed && magnitude > 1.65 && now - state.lastStepAt > 280) {
+      state.motionPeakArmed = false;
+      state.lastStepAt = now;
+      state.stepCount++;
+      state.stepTimes.push(now);
+      state.stepTimes = state.stepTimes.filter(t => now - t <= 6000);
+      state.indoorDistanceM += 0.72;
+      state.distanceM += 0.72;
+      if (state.stepTimes.length >= 2) {
+        const intervals = [];
+        for (let i=1;i<state.stepTimes.length;i++) intervals.push((state.stepTimes[i]-state.stepTimes[i-1])/1000);
+        const cadence = intervals.length / intervals.reduce((sum,v)=>sum+v,0);
+        state.speedKmh = cadence * (cadence >= 2.25 ? 0.9 : 0.72) * 3.6;
+        state.maxKmh = Math.max(state.maxKmh,state.speedKmh);
+      } else state.speedKmh = 0;
+      $("gpsMessage").textContent = "Indoor estimate · "+state.stepCount+" steps · about "+state.indoorDistanceM.toFixed(1)+" m.";
+      updateDisplay();
+    }
+  }
+  async function enableMotionSensors() {
+    if (!("DeviceMotionEvent" in window)) return;
+    try {
+      if (typeof DeviceMotionEvent.requestPermission === "function") {
+        const permission = await DeviceMotionEvent.requestPermission();
+        if (permission !== "granted") return;
+      }
+      state.motionEnabled = true;
+      window.addEventListener("devicemotion",handleDeviceMotion,{passive:true});
+    } catch(error) {
+      console.info("Motion sensor access unavailable:",error);
+    }
+  }
   function startGpsWatch() {
     if (!state.active||!navigator.geolocation) return;
     if (state.gpsRetryTimer!==null) { clearTimeout(state.gpsRetryTimer); state.gpsRetryTimer=null; }
@@ -440,7 +495,13 @@
     $("gpsTrustBadge").textContent=label;
   }
   function updateDisplay() {
-    if (state.active&&(!state.lastFixAt||Date.now()-state.lastFixAt>7000)) {
+    const gpsFresh = !!state.lastFixAt && Date.now()-state.lastFixAt<=8000 && Number.isFinite(state.gpsAccuracy) && state.gpsAccuracy<=MAX_ACCURACY_METRES;
+    if (state.active && !gpsFresh) setIndoorMode(true);
+    else if (state.active && gpsFresh) setIndoorMode(false);
+    if (state.active && state.indoorMode) {
+      if (!state.motionEnabled) state.speedKmh=null;
+      else if (!state.lastStepAt || Date.now()-state.lastStepAt>1800) state.speedKmh=0;
+    } else if (state.active && (!state.lastFixAt || Date.now()-state.lastFixAt>7000)) {
       state.speedKmh=null; setTrust("waiting","GPS stale");
       $("gpsMessage").textContent="No fresh GPS update. Speed is hidden rather than showing an old value.";
     }
@@ -450,7 +511,13 @@
     $("distanceValue").textContent=shownDistance(state.distanceM).toFixed(2);
     $("averageValue").textContent=shownSpeed(averageKmh).toFixed(1);
     $("maxValue").textContent=shownSpeed(state.maxKmh).toFixed(1);
-    const targetGauge=Math.min(100,(state.speedKmh||0)/60*100);
+    const scaleMax=Math.max(20,Math.ceil(Math.max(20,(state.speedKmh||0)*1.2)/10)*10);
+    const targetGauge=Math.max(0,Math.min(100,(state.speedKmh||0)/scaleMax*100));
+    const scale=$("speedScale");
+    if(scale)scale.innerHTML=Array.from({length:5},(_,i)=>{
+      const value=scaleMax*i/4;
+      return "<span>"+(currentUnit()==="mph"?(value*0.6213711922).toFixed(0):Math.round(value))+"</span>";
+    }).join("");
     if(state.gaugeAnimationFrame!==null)cancelAnimationFrame(state.gaugeAnimationFrame);
     const gaugeStart=state.gaugeWidth,gaugeDelta=targetGauge-gaugeStart,gaugeAt=performance.now();
     const animateGauge=now=>{
@@ -476,10 +543,14 @@
     state.lastFixAt=Date.now(); state.gpsAccuracy=accuracy; setGpsHealth(accuracy);
     // Weak fixes update GPS health but never alter the route or distance baseline.
     if (accuracy===null||accuracy>MAX_ACCURACY_METRES) {
-      state.speedKmh=null;
-      $("gpsMessage").textContent="Weak GPS fix. Move into an open area and enable Precise Location.";
+      setIndoorMode(true);
+      if (!state.motionEnabled) state.speedKmh=null;
+      $("gpsMessage").textContent=state.motionEnabled
+        ? "Weak GPS · indoor motion estimate active."
+        : "Weak GPS fix. Motion sensors are not available for indoor estimates.";
       updateDisplay(); return;
     }
+    setIndoorMode(false);
     updateElevation(c.altitude);
     updateRideMap(c.latitude,c.longitude,accuracy,state.filteredAltitude,current.timestamp);
     const previous=state.lastPosition;
@@ -543,7 +614,7 @@
     if (state.active) return;
     if (!("geolocation" in navigator)) { setStatus("Unavailable","This browser does not support GPS location."); setTrust("error","GPS unavailable"); return; }
     if (!window.isSecureContext) { setStatus("Secure connection needed","GPS requires HTTPS or localhost. Open the GitHub Pages HTTPS site."); setTrust("error","HTTPS needed"); return; }
-    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastAcceptedSpeedMps=null; state.lastFixAt=0; state.mapPoints=[]; state.routeSamples=[]; renderRouteIntelligence();
+    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastAcceptedSpeedMps=null; state.lastFixAt=0; state.mapPoints=[]; state.routeSamples=[]; state.indoorMode=false; state.stepCount=0; state.lastStepAt=0; state.stepTimes=[]; state.indoorDistanceM=0; state.motionPeakArmed=true; renderRouteIntelligence();
     if(state.mapMarker){state.mapMarker.remove();state.mapMarker=null;}
     if(state.map&&state.map.getSource("ride-route"))state.map.getSource("ride-route").setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}});
     if(state.map&&state.map.getSource("gps-accuracy"))state.map.getSource("gps-accuracy").setData({type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}});
@@ -552,12 +623,13 @@
     state.elapsedBeforePause=0; state.gpsRetryCount=0; state.gpsPermissionBlocked=false;
     $("startButton").disabled=true; $("stopButton").disabled=false; $("retryGpsButton").hidden=true;
     setTrust("waiting","Searching…"); setStatus("GPS starting","Requesting precise GPS. Keep your phone secured and stay aware of traffic.");
-    startGpsWatch(); acquireWakeLock();
+    enableMotionSensors(); startGpsWatch(); acquireWakeLock();
     state.timerId=window.setInterval(updateDisplay,500); updateDisplay();
   }
   async function stopRide() {
     if (!state.active) return;
     state.active=false;
+    window.removeEventListener("devicemotion",handleDeviceMotion); state.motionEnabled=false; state.indoorMode=false;
     if (state.watchId!==null) navigator.geolocation.clearWatch(state.watchId);
     if (state.gpsRetryTimer!==null) clearTimeout(state.gpsRetryTimer);
     if (state.timerId!==null) clearInterval(state.timerId);
