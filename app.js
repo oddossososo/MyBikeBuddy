@@ -652,15 +652,18 @@
     state.speedSamples=[]; state.distanceM=0; state.lastPosition=null;
     $("startButton").disabled=true; $("stopButton").disabled=true;
     $("gpsSimStart").disabled=true; $("gpsSimStop").disabled=false;
-    setTrust("good","SIMULATED GPS"); setStatus("GPS simulation","Developer test only — fake speed, no real ride or GPS location.");
-    let current=0;
+    setTrust("good","SIMULATED GPS"); setStatus("GPS simulation","Developer test only — fake speed, no real location or ride is recorded.");
+    const started=performance.now(), rampDuration=4000;
     const tick=()=>{
-      current=Math.min(target,current+20);
+      const progress=Math.min(1,(performance.now()-started)/rampDuration);
+      // Smoothstep easing avoids sudden 20 km/h jumps at each update.
+      const eased=progress*progress*(3-2*progress);
+      const current=target*eased;
       onPosition({timestamp:Date.now(),coords:{latitude:0,longitude:0,accuracy:1,speed:current/3.6}});
-      if(current>=target){clearInterval(state.simulationTimer);state.simulationTimer=null;}
+      if(progress>=1){clearInterval(state.simulationTimer);state.simulationTimer=null;}
     };
     tick();
-    if(current<target)state.simulationTimer=window.setInterval(tick,1000);
+    state.simulationTimer=window.setInterval(tick,30);
     state.timerId=window.setInterval(updateDisplay,500);
   }
   function stopGpsSimulation() {
