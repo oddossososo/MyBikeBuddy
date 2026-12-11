@@ -46,10 +46,25 @@
         if(!viewer)return;
         viewer.terrainProvider=terrain;
         viewer.scene.globe.depthTestAgainstTerrain=true;
-        status("3D globe · global terrain and day/night sunlight");
+        status("3D globe · global terrain loaded");
       }).catch(error=>{
         console.warn("MyBikeBuddy terrain unavailable:",error);
         status("3D globe · terrain unavailable · flat globe fallback");
+      });
+
+      // Stream worldwide Overture / OpenStreetMap-derived 3D building meshes.
+      // This is real 3D geometry (not flat grey footprint extrusions).
+      Cesium.Cesium3DTileset.fromUrl("https://buildings.reearth.land/tileset.json",{
+        maximumScreenSpaceError:4,
+        maximumNumberOfLoadedTiles:800
+      }).then(buildings=>{
+        if(!viewer)return;
+        buildings.shadows=Cesium.ShadowMode.ENABLED;
+        viewer.scene.primitives.add(buildings);
+        status("3D globe · global terrain, 3D buildings and day/night lighting");
+      }).catch(error=>{
+        console.warn("MyBikeBuddy 3D buildings unavailable:",error);
+        status("3D globe · buildings unavailable · terrain and imagery remain active");
       });
 
       // Drive Cesium's sun from the real clock so the day/night terminator
@@ -66,7 +81,7 @@
       viewer.scene.skyAtmosphere.show=true;
       viewer.scene.fog.enabled=true;
       viewer.scene.fog.density=2.0e-4;
-      viewer.scene.globe.depthTestAgainstTerrain=false;
+      viewer.scene.globe.depthTestAgainstTerrain=true;
       viewer.scene.highDynamicRange=true;
       viewer.resolutionScale=Math.min(window.devicePixelRatio||1,2);
       viewer.scene.msaaSamples=4;
