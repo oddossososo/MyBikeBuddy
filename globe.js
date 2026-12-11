@@ -14,11 +14,43 @@
         baseLayer:false,terrainProvider:new Cesium.EllipsoidTerrainProvider(),
         scene3DOnly:true,shouldAnimate:true
       });
+      // Keep a lightweight global street-map layer underneath satellite imagery.
+      // If the satellite provider repeatedly fails, hide it rather than leaving a blank globe.
       viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+        url:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        credit:"© OpenStreetMap contributors",
+        maximumLevel:19
+      }));
+      const satelliteProvider=new Cesium.UrlTemplateImageryProvider({
         url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         credit:"Imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community",
         maximumLevel:21
-      }));
+      });
+      const satelliteLayer=viewer.imageryLayers.addImageryProvider(satelliteProvider);
+      let satelliteTileErrors=0;
+      satelliteProvider.errorEvent.addEventListener(error=>{
+        satelliteTileErrors++;
+        console.warn("MyBikeBuddy satellite tile error:",error);
+        if(satelliteTileErrors>=6&&satelliteLayer.show){
+          satelliteLayer.show=false;
+          status("Satellite imagery unavailable · global map fallback active");
+        }
+      });
+
+      // Open global quantized-mesh terrain. This public service needs no token;
+      // it is best-effort, so the ellipsoid remains available if it is offline.
+      Cesium.CesiumTerrainProvider.fromUrl(
+        "https://terrain.reearth.land/cesium-mesh/ellipsoid",
+        {requestVertexNormals:true,requestWaterMask:true}
+      ).then(terrain=>{
+        if(!viewer)return;
+        viewer.terrainProvider=terrain;
+        viewer.scene.globe.depthTestAgainstTerrain=true;
+        status("3D globe · global terrain and day/night sunlight");
+      }).catch(error=>{
+        console.warn("MyBikeBuddy terrain unavailable:",error);
+        status("3D globe · terrain unavailable · flat globe fallback");
+      });
 
       // Drive Cesium's sun from the real clock so the day/night terminator
       // follows the actual time instead of remaining fixed at a demo time.
@@ -28,6 +60,8 @@
       viewer.clock.clockRange=Cesium.ClockRange.UNBOUNDED;
       viewer.scene.light=new Cesium.SunLight();
       viewer.scene.globe.enableLighting=true;
+      viewer.shadows=true;
+      viewer.terrainShadows=Cesium.ShadowMode.ENABLED;
       viewer.scene.globe.showGroundAtmosphere=true;
       viewer.scene.skyAtmosphere.show=true;
       viewer.scene.fog.enabled=true;
@@ -40,7 +74,7 @@
       viewer.scene.screenSpaceCameraController.minimumZoomDistance=35;
       viewer.scene.screenSpaceCameraController.maximumZoomDistance=20000000;
 
-      route=viewer.entities.add({polyline:{positions:[],width:5,material:Cesium.Color.fromCssColorString("#24d18a"),clampToGround:false}});
+      route=viewer.entities.add({polyline:{positions:[],width:5,material:Cesium.Color.fromCssColorString("#24d18a"),clampToGround:true}});
       marker=viewer.entities.add({
         show:false,
         position:Cesium.Cartesian3.fromDegrees(0,0,0),
@@ -56,9 +90,9 @@
     if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return;
     lastPosition={latitude,longitude};lastAccuracy=accuracy;lastPoints=Array.isArray(points)?points.slice(-1500):[];
     if(!viewer)return;
-    const position=Cesium.Cartesian3.fromDegrees(longitude,latitude,12);
+    const position=Cesium.Cartesian3.fromDegrees(longitude,latitude);
     marker.position=position;marker.show=true;
-    const coords=lastPoints.map(p=>Cesium.Cartesian3.fromDegrees(p[1],p[0],8));
+    const coords=lastPoints.map(p=>Cesium.Cartesian3.fromDegrees(p[1],p[0]));
     if(coords.length<2)coords.push(position);
     route.polyline.positions=coords;
     if(follow&&visible){
@@ -72,7 +106,7 @@
     if(accuracyRing){viewer.entities.remove(accuracyRing);accuracyRing=null;}
     if(Number.isFinite(accuracy)&&accuracy>0&&accuracy<500){
       accuracyRing=viewer.entities.add({position:Cesium.Cartesian3.fromDegrees(longitude,latitude),ellipse:{
-        semiMajorAxis:accuracy,semiMinorAxis:accuracy,height:2,
+        semiMajorAxis:accuracy,semiMinorAxis:accuracy,height:0,heightReference:Cesium.HeightReference.CLAMP_TO_GROUND,
         material:Cesium.Color.fromCssColorString("#42d99a").withAlpha(.13),
         outline:true,outlineColor:Cesium.Color.fromCssColorString("#24b878").withAlpha(.65)
       }});
