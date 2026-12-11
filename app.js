@@ -518,23 +518,44 @@
     $("distanceValue").textContent=shownDistance(state.distanceM).toFixed(2);
     $("averageValue").textContent=shownSpeed(averageKmh).toFixed(1);
     $("maxValue").textContent=shownSpeed(state.maxKmh).toFixed(1);
-    const scaleMax=Math.max(20,Math.ceil(Math.max(20,(state.speedKmh||0)*1.2)/10)*10);
-    const targetGauge=Math.max(0,Math.min(100,(state.speedKmh||0)/scaleMax*100));
-    const scale=$("speedScale");
-    if(scale)scale.innerHTML=Array.from({length:5},(_,i)=>{
-      const value=scaleMax*i/4;
-      return "<span>"+(currentUnit()==="mph"?(value*0.6213711922).toFixed(0):Math.round(value))+"</span>";
-    }).join("");
-    if(state.gaugeAnimationFrame!==null)cancelAnimationFrame(state.gaugeAnimationFrame);
-    const gaugeStart=state.gaugeWidth,gaugeDelta=targetGauge-gaugeStart,gaugeAt=performance.now();
-    const animateGauge=now=>{
-      const t=Math.min(1,(now-gaugeAt)/220),eased=1-Math.pow(1-t,3);
-      state.gaugeWidth=gaugeStart+gaugeDelta*eased;
-      $("speedBar").style.width=state.gaugeWidth+"%";
-      if(t<1)state.gaugeAnimationFrame=requestAnimationFrame(animateGauge);
-      else state.gaugeAnimationFrame=null;
-    };
-    state.gaugeAnimationFrame=requestAnimationFrame(animateGauge);
+    // A traditional analogue dial with a scale that expands as speed rises.
+    const displaySpeed=state.speedKmh===null?0:shownSpeed(state.speedKmh);
+    const scaleMax=Math.max(20,Math.ceil(Math.max(20,displaySpeed*1.2)/10)*10);
+    const ratio=Math.max(0,Math.min(1,displaySpeed/scaleMax));
+    const needleAngle=-90+ratio*180;
+    const needle=$("dialNeedle");
+    if(needle)needle.setAttribute("transform","rotate("+needleAngle+" 150 150)");
+    const progress=$("dialProgress");
+    if(progress){
+      const length=Math.PI*112;
+      progress.style.strokeDasharray=length;
+      progress.style.strokeDashoffset=length*(1-ratio);
+    }
+    const ticks=$("dialTicks");
+    if(ticks){
+      ticks.innerHTML="";
+      for(let i=0;i<=20;i++){
+        const angle=(-180+i*9)*Math.PI/180;
+        const major=i%5===0;
+        const r1=major?94:101,r2=110;
+        const x1=150+Math.cos(angle)*r1,y1=150+Math.sin(angle)*r1;
+        const x2=150+Math.cos(angle)*r2,y2=150+Math.sin(angle)*r2;
+        const line=document.createElementNS("http://www.w3.org/2000/svg","line");
+        line.setAttribute("x1",x1);line.setAttribute("y1",y1);line.setAttribute("x2",x2);line.setAttribute("y2",y2);
+        line.setAttribute("class",major?"dial-tick dial-tick-major":"dial-tick");
+        ticks.appendChild(line);
+        if(major&&i>0&&i<20){
+          const label=document.createElementNS("http://www.w3.org/2000/svg","text");
+          const lr=79, lx=150+Math.cos(angle)*lr, ly=150+Math.sin(angle)*lr+3;
+          label.setAttribute("x",lx);label.setAttribute("y",ly);label.setAttribute("text-anchor","middle");
+          label.setAttribute("class","dial-number");
+          const value=scaleMax*i/20;
+          label.textContent=Number(value.toFixed(0));
+          ticks.appendChild(label);
+        }
+      }
+    }
+    $("dialMaxLabel").textContent=String(scaleMax);
     $("gpsAccuracy").textContent=state.gpsAccuracy===null?"Accuracy —":"Accuracy "+Math.round(state.gpsAccuracy)+" m";
   }
   function setStatus(label,message) {
