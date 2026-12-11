@@ -621,7 +621,7 @@
     if (state.active) return;
     if (!("geolocation" in navigator)) { setStatus("Unavailable","This browser does not support GPS location."); setTrust("error","GPS unavailable"); return; }
     if (!window.isSecureContext) { setStatus("Secure connection needed","GPS requires HTTPS or localhost. Open the GitHub Pages HTTPS site."); setTrust("error","HTTPS needed"); return; }
-    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastAcceptedSpeedMps=null; state.lastFixAt=0; state.mapPoints=[]; state.routeSamples=[]; state.indoorMode=false; state.stepCount=0; state.lastStepAt=0; state.stepTimes=[]; state.indoorDistanceM=0; state.motionPeakArmed=true; renderRouteIntelligence();
+    state.active=true; state.startedAt=Date.now(); state.lastPosition=null; state.lastAcceptedSpeedMps=null; state.lastFixAt=0; state.mapPoints=[]; state.routeSamples=[]; state.indoorMode=false; state.stepCount=0; state.lastStepAt=0; state.stepTimes=[]; state.indoorDistanceM=0; state.motionPeakArmed=true; state.gravityBaseline=null; state.lastGyroMagnitude=0; renderRouteIntelligence();
     if(state.mapMarker){state.mapMarker.remove();state.mapMarker=null;}
     if(state.map&&state.map.getSource("ride-route"))state.map.getSource("ride-route").setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[]}});
     if(state.map&&state.map.getSource("gps-accuracy"))state.map.getSource("gps-accuracy").setData({type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[]}});
