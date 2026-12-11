@@ -90,50 +90,10 @@
         status("3D globe · terrain fallback");
       });
 
-      // Stream worldwide Overture / OpenStreetMap-derived 3D building meshes.
-      // This is real 3D geometry (not flat grey footprint extrusions).
-      Cesium.Cesium3DTileset.fromUrl("https://buildings.reearth.land/tileset.json",{
-        maximumScreenSpaceError:2.5,
-        maximumNumberOfLoadedTiles:900
-      }).then(buildings=>{
-        if(!viewer)return;
-        // Cesium defaults unstyled 3D Tiles features to pure white. Apply a
-        // restrained class-aware palette using Re:Earth's documented metadata.
-        buildings.style=new Cesium.Cesium3DTileStyle({
-          color:{conditions:[
-            ['${class} === "house"','color("#ddd8cd")'],
-            ['${class} === "apartments"','color("#c2c7c5")'],
-            ['${class} === "industrial"','color("#9da9aa")'],
-            ['${class} === "commercial"','color("#c8c2b8")'],
-            ['${class} === "office"','color("#aebfc2")'],
-            ['${class} === "school"','color("#d2c7ad")'],
-            ['${class} === "hospital"','color("#d8d3cb")'],
-            ['${subtype} === "residential"','color("#d4cec2")'],
-            ['${subtype} === "commercial"','color("#c4c5c0")'],
-            ['true','color("#c9cbc7")']
-          ]}
-        });
-        buildings.shadows=Cesium.ShadowMode.ENABLED;
-        viewer.scene.primitives.add(buildings);
-        buildingsReady=true;
-        let loadedBuildingTiles=0,failedBuildingTiles=0;
-        buildings.tileLoad.addEventListener(()=>{
-          loadedBuildingTiles++;
-          if(loadedBuildingTiles>=3)dataStatus("Satellite imagery: available · Terrain: "+(terrainReady?"available":"loading")+" · 3D buildings: available");
-        });
-        buildings.tileFailed.addEventListener(event=>{
-          failedBuildingTiles++;
-          console.warn("MyBikeBuddy building tile failed:",event);
-          if(failedBuildingTiles>=4&&loadedBuildingTiles===0)dataStatus("3D building data is not responding · imagery and terrain may still work");
-          backOffFromMissingTiles("3D buildings");
-        });
-        dataStatus("Satellite imagery: available · Terrain: "+(terrainReady?"available":"loading")+" · 3D buildings: connected");
-        status("3D globe · building tiles connected");
-      }).catch(error=>{
-        console.warn("MyBikeBuddy 3D buildings unavailable:",error);
-        dataStatus("3D building service unavailable · satellite imagery remains available");
-        status("3D globe · building fallback");
-      });
+      // Satellite-only mode: do not draw synthetic building blocks over the imagery.
+      // The satellite raster shows the actual photographed roofs and ground surfaces.
+      satelliteLayer.alpha=1.0;
+      dataStatus("Satellite imagery: loading · Terrain: loading · Building overlays: off (satellite view)");
 
       // Drive Cesium's sun from the real clock so the day/night terminator
       // follows the actual time instead of remaining fixed at a demo time.
