@@ -56,7 +56,7 @@
       const satelliteProvider=new Cesium.UrlTemplateImageryProvider({
         url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         credit:"Imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community",
-        maximumLevel:21
+        maximumLevel:20
       });
       const satelliteLayer=viewer.imageryLayers.addImageryProvider(satelliteProvider);
       dataStatus("Satellite imagery: loading · Terrain: loading · 3D buildings: loading");
@@ -64,10 +64,9 @@
       satelliteProvider.errorEvent.addEventListener(error=>{
         satelliteTileErrors++;
         console.warn("MyBikeBuddy satellite tile error:",error);
-        if(satelliteTileErrors>=4)backOffFromMissingTiles("satellite");
-        if(satelliteTileErrors>=6&&satelliteLayer.show){
-          satelliteLayer.show=false;
-          status("Satellite imagery unavailable · global map fallback active");
+        if(satelliteTileErrors>=3){
+          backOffFromMissingTiles("satellite imagery");
+          satelliteTileErrors=0;
         }
       });
 
