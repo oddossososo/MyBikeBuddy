@@ -1,12 +1,13 @@
 (() => {
   "use strict";
-  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[], cameraHeight=160, zoomFloor=35;
+  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[], cameraHeight=160, zoomFloor=35, lastBackoffAt=0, terrainReady=false, buildingsReady=false;
   function backOffFromMissingTiles(source){
     if(!viewer)return;
     const height=viewer.camera.positionCartographic.height||cameraHeight;
-    // Ignore failures at globe scale; only back off when close enough for local detail.
-    if(height>250000)return;
-    const nextFloor=Math.min(250000,Math.max(zoomFloor,height*1.5));
+    const now=Date.now();
+    if(now-lastBackoffAt<2500||height>250000)return;
+    lastBackoffAt=now;
+    const nextFloor=Math.min(250000,Math.max(zoomFloor,height*1.65,500));
     if(nextFloor<=zoomFloor)return;
     zoomFloor=nextFloor;
     viewer.scene.screenSpaceCameraController.minimumZoomDistance=zoomFloor;
@@ -77,6 +78,8 @@
         if(!viewer)return;
         viewer.terrainProvider=terrain;
         viewer.scene.globe.depthTestAgainstTerrain=true;
+        viewer.scene.globe.terrainExaggeration=1.25;
+        terrainReady=true;
         status("3D globe · global terrain loaded");
       }).catch(error=>{
         console.warn("MyBikeBuddy terrain unavailable:",error);
@@ -86,13 +89,15 @@
       // Stream worldwide Overture / OpenStreetMap-derived 3D building meshes.
       // This is real 3D geometry (not flat grey footprint extrusions).
       Cesium.Cesium3DTileset.fromUrl("https://buildings.reearth.land/tileset.json",{
-        maximumScreenSpaceError:4,
-        maximumNumberOfLoadedTiles:800
+        maximumScreenSpaceError:8,
+        maximumNumberOfLoadedTiles:500
       }).then(buildings=>{
         if(!viewer)return;
         buildings.shadows=Cesium.ShadowMode.ENABLED;
         viewer.scene.primitives.add(buildings);
-        status("3D globe · global terrain, 3D buildings and day/night lighting");
+        buildingsReady=true;
+        buildings.tileFailed.addEventListener(event=>{console.warn("MyBikeBuddy building tile failed:",event);backOffFromMissingTiles("3D buildings");});
+        status("3D globe · terrain, 3D buildings and day/night lighting");
       }).catch(error=>{
         console.warn("MyBikeBuddy 3D buildings unavailable:",error);
         status("3D globe · buildings unavailable · terrain and imagery remain active");
@@ -110,8 +115,12 @@
       viewer.terrainShadows=Cesium.ShadowMode.ENABLED;
       viewer.scene.globe.showGroundAtmosphere=true;
       viewer.scene.skyAtmosphere.show=true;
+      viewer.scene.skyAtmosphere.hueShift=0.0;
+      viewer.scene.skyAtmosphere.saturationShift=0.08;
+      viewer.scene.skyAtmosphere.brightnessShift=0.015;
       viewer.scene.fog.enabled=true;
-      viewer.scene.fog.density=2.0e-4;
+      viewer.scene.fog.density=1.4e-4;
+      viewer.scene.globe.atmosphereLightIntensity=10.0;
       viewer.scene.globe.depthTestAgainstTerrain=true;
       viewer.scene.highDynamicRange=true;
       viewer.resolutionScale=Math.min(window.devicePixelRatio||1,2);
@@ -187,10 +196,20 @@
     if(map)map.hidden=visible;
     if(button){button.textContent=visible?"2D map":"3D globe";button.setAttribute("aria-pressed",String(visible));}
     if(visible){
-      if(!viewer)init();
+      if(!viewer){
+        const ready=init();
+        if(!ready){
+          visible=false;
+          if(host)host.hidden=true;
+          if(map)map.hidden=false;
+          if(button){button.textContent="3D globe";button.setAttribute("aria-pressed","false");}
+          if(window.maplibregl&&window.myBikeBuddyMapResize)window.myBikeBuddyMapResize();
+          return;
+        }
+      }
       if(viewer){
-        requestAnimationFrame(()=>{viewer.resize();if(lastPosition)update(lastPosition.latitude,lastPosition.longitude,lastAccuracy,lastPoints,false);});
-        status("3D globe · live day/night sunlight");
+        requestAnimationFrame(()=>{if(!viewer)return;viewer.resize();if(lastPosition){update(lastPosition.latitude,lastPosition.longitude,lastAccuracy,lastPoints,false);recenter();}});
+        status("3D globe · loading terrain and imagery");
       }
     }else{
       const mapStatus=document.getElementById("mapStatus");
