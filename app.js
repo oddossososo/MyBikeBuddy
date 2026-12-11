@@ -20,7 +20,7 @@
     wakeLock:null, startedAt:0, elapsedBeforePause:0, lastPosition:null, lastAcceptedSpeedMps:null,
     lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0, maxKmh:0,
     elevationGainM:0, elevationLossM:0, filteredAltitude:null, previousFilteredAltitude:null,
-    timerId:null, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapAccuracyCircle:null, mapPoints:[], routeSamples:[], mapReady:false, mapAnimationFrame:null, gaugeAnimationFrame:null, gaugeWidth:0
+    timerId:null, dialScaleMax:20, db:null, rides:[], deferredInstall:null, map:null, mapMarker:null, mapTrack:null, mapAccuracyCircle:null, mapPoints:[], routeSamples:[], mapReady:false, mapAnimationFrame:null, gaugeAnimationFrame:null, gaugeWidth:0
   };
   function deviceCountry() {
     const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
@@ -518,7 +518,12 @@
     $("maxValue").textContent=shownSpeed(state.maxKmh).toFixed(1);
     // A traditional analogue dial with a scale that expands as speed rises.
     const displaySpeed=state.speedKmh===null?0:shownSpeed(state.speedKmh);
-    const scaleMax=Math.max(20,Math.ceil(Math.max(20,displaySpeed*1.2)/10)*10);
+    // Grow the dial from the ride's peak speed, easing the range outward.
+    // Extra headroom prevents the needle jumping backwards at scale boundaries.
+    const targetScale=Math.max(20,shownSpeed(state.maxKmh)+10);
+    state.dialScaleMax += (targetScale-state.dialScaleMax)*0.22;
+    if (Math.abs(targetScale-state.dialScaleMax)<0.15) state.dialScaleMax=targetScale;
+    const scaleMax=state.dialScaleMax;
     const ratio=Math.max(0,Math.min(1,displaySpeed/scaleMax));
     const needleAngle=-90+ratio*180;
     const needle=$("dialNeedle");
