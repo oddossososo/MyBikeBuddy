@@ -1,6 +1,26 @@
 (() => {
   "use strict";
-  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[], cameraHeight=160;
+  let viewer=null, marker=null, route=null, accuracyRing=null, visible=false, lastPosition=null, lastAccuracy=null, lastPoints=[], cameraHeight=160, zoomFloor=35;
+  function backOffFromMissingTiles(source){
+    if(!viewer)return;
+    const height=viewer.camera.positionCartographic.height||cameraHeight;
+    // Ignore failures at globe scale; only back off when close enough for local detail.
+    if(height>250000)return;
+    const nextFloor=Math.min(250000,Math.max(zoomFloor,height*1.5));
+    if(nextFloor<=zoomFloor)return;
+    zoomFloor=nextFloor;
+    viewer.scene.screenSpaceCameraController.minimumZoomDistance=zoomFloor;
+    cameraHeight=Math.max(cameraHeight,zoomFloor);
+    if(lastPosition){
+      viewer.camera.cancelFlight();
+      viewer.camera.flyTo({
+        destination:Cesium.Cartesian3.fromDegrees(lastPosition.longitude,lastPosition.latitude,zoomFloor),
+        orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-48),roll:0},
+        duration:.45
+      });
+    }
+    status(`Map detail unavailable · zoom limited · ${source} fallback`);
+  }
   const el=()=>document.getElementById("rideGlobe");
   function status(message){const node=document.getElementById("mapStatus");if(node)node.textContent=message;}
   function init(){
@@ -16,11 +36,21 @@
       });
       // Keep a lightweight global street-map layer underneath satellite imagery.
       // If the satellite provider repeatedly fails, hide it rather than leaving a blank globe.
-      viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+      const fallbackProvider=new Cesium.UrlTemplateImageryProvider({
         url:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         credit:"© OpenStreetMap contributors",
         maximumLevel:19
-      }));
+      });
+      viewer.imageryLayers.addImageryProvider(fallbackProvider);
+      let fallbackTileErrors=0;
+      fallbackProvider.errorEvent.addEventListener(error=>{
+        fallbackTileErrors++;
+        console.warn("MyBikeBuddy fallback imagery tile error:",error);
+        if(fallbackTileErrors>=4){
+          backOffFromMissingTiles("street-map");
+          fallbackTileErrors=0;
+        }
+      });
       const satelliteProvider=new Cesium.UrlTemplateImageryProvider({
         url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         credit:"Imagery © Esri, Vantor, Earthstar Geographics, and the GIS User Community",
@@ -31,6 +61,7 @@
       satelliteProvider.errorEvent.addEventListener(error=>{
         satelliteTileErrors++;
         console.warn("MyBikeBuddy satellite tile error:",error);
+        if(satelliteTileErrors>=4)backOffFromMissingTiles("satellite");
         if(satelliteTileErrors>=6&&satelliteLayer.show){
           satelliteLayer.show=false;
           status("Satellite imagery unavailable · global map fallback active");
@@ -113,7 +144,7 @@
     if(follow&&visible){
       viewer.camera.cancelFlight();
       viewer.camera.flyTo({
-        destination:Cesium.Cartesian3.fromDegrees(longitude,latitude,cameraHeight),
+        destination:Cesium.Cartesian3.fromDegrees(longitude,latitude,Math.max(cameraHeight,zoomFloor)),
         orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-48),roll:0},
         duration:.65
       });
@@ -130,7 +161,7 @@
   function zoomByFactor(factor){
     if(!viewer)return;
     const current=viewer.camera.positionCartographic.height||cameraHeight;
-    const next=Math.max(55,Math.min(20000000,current*factor));
+    const next=Math.max(zoomFloor,Math.min(20000000,current*factor));
     cameraHeight=next;
     if(lastPosition){
       viewer.camera.flyTo({
@@ -142,7 +173,7 @@
   }
   function recenter(){
     if(!viewer||!lastPosition)return;
-    cameraHeight=160;
+    cameraHeight=Math.max(160,zoomFloor);
     viewer.camera.flyTo({
       destination:Cesium.Cartesian3.fromDegrees(lastPosition.longitude,lastPosition.latitude,cameraHeight),
       orientation:{heading:viewer.camera.heading,pitch:Cesium.Math.toRadians(-48),roll:0},
