@@ -24,9 +24,10 @@
   }
   const el=()=>document.getElementById("rideGlobe");
   function status(message){const node=document.getElementById("mapStatus");if(node)node.textContent=message;}
+  function dataStatus(message){const node=document.getElementById("mapDataStatus");if(node)node.textContent=message;}
   function init(){
     const host=el();
-    if(!host||!window.Cesium){status("3D library unavailable · using 2D map");return false;}
+    if(!host||!window.Cesium){status("3D library unavailable · using 2D map");dataStatus("3D globe library unavailable · 2D map remains available");return false;}
     try{
       viewer=new Cesium.Viewer(host,{
         animation:false,timeline:false,baseLayerPicker:false,geocoder:false,
@@ -58,6 +59,7 @@
         maximumLevel:21
       });
       const satelliteLayer=viewer.imageryLayers.addImageryProvider(satelliteProvider);
+      dataStatus("Satellite imagery: loading · Terrain: loading · 3D buildings: loading");
       let satelliteTileErrors=0;
       satelliteProvider.errorEvent.addEventListener(error=>{
         satelliteTileErrors++;
@@ -78,12 +80,14 @@
         if(!viewer)return;
         viewer.terrainProvider=terrain;
         viewer.scene.globe.depthTestAgainstTerrain=true;
-        viewer.scene.globe.terrainExaggeration=1.25;
+        viewer.scene.globe.terrainExaggeration=1.15;
         terrainReady=true;
-        status("3D globe · global terrain loaded");
+        dataStatus("Satellite imagery: available · Terrain: available · 3D buildings: loading");
+        status("3D globe · terrain available");
       }).catch(error=>{
         console.warn("MyBikeBuddy terrain unavailable:",error);
-        status("3D globe · terrain unavailable · flat globe fallback");
+        dataStatus("Terrain unavailable · using a flat globe; satellite and buildings may still work");
+        status("3D globe · terrain fallback");
       });
 
       // Stream worldwide Overture / OpenStreetMap-derived 3D building meshes.
@@ -93,14 +97,39 @@
         maximumNumberOfLoadedTiles:500
       }).then(buildings=>{
         if(!viewer)return;
+        // Cesium defaults unstyled 3D Tiles features to pure white. Apply a
+        // restrained class-aware palette using Re:Earth's documented metadata.
+        buildings.style=new Cesium.Cesium3DTileStyle({
+          color:{conditions:[
+            ['${class} === "house"','color("#c5a98a")'],
+            ['${class} === "apartments"','color("#aeb8b6")'],
+            ['${class} === "industrial"','color("#89999a")'],
+            ['${class} === "commercial"','color("#b5a6a0")'],
+            ['${subtype} === "residential"','color("#b7aa96")'],
+            ['${subtype} === "commercial"','color("#a9aaa3")'],
+            ['true','color("#aeb3ad")']
+          ]}
+        });
         buildings.shadows=Cesium.ShadowMode.ENABLED;
         viewer.scene.primitives.add(buildings);
         buildingsReady=true;
-        buildings.tileFailed.addEventListener(event=>{console.warn("MyBikeBuddy building tile failed:",event);backOffFromMissingTiles("3D buildings");});
-        status("3D globe · terrain, 3D buildings and day/night lighting");
+        let loadedBuildingTiles=0,failedBuildingTiles=0;
+        buildings.tileLoad.addEventListener(()=>{
+          loadedBuildingTiles++;
+          if(loadedBuildingTiles>=3)dataStatus("Satellite imagery: available · Terrain: "+(terrainReady?"available":"loading")+" · 3D buildings: available");
+        });
+        buildings.tileFailed.addEventListener(event=>{
+          failedBuildingTiles++;
+          console.warn("MyBikeBuddy building tile failed:",event);
+          if(failedBuildingTiles>=4&&loadedBuildingTiles===0)dataStatus("3D building data is not responding · imagery and terrain may still work");
+          backOffFromMissingTiles("3D buildings");
+        });
+        dataStatus("Satellite imagery: available · Terrain: "+(terrainReady?"available":"loading")+" · 3D buildings: connected");
+        status("3D globe · building tiles connected");
       }).catch(error=>{
         console.warn("MyBikeBuddy 3D buildings unavailable:",error);
-        status("3D globe · buildings unavailable · terrain and imagery remain active");
+        dataStatus("3D building service unavailable · satellite imagery remains available");
+        status("3D globe · building fallback");
       });
 
       // Drive Cesium's sun from the real clock so the day/night terminator
@@ -125,7 +154,7 @@
       viewer.scene.highDynamicRange=true;
       viewer.resolutionScale=Math.min(window.devicePixelRatio||1,2);
       viewer.scene.msaaSamples=4;
-      viewer.scene.globe.maximumScreenSpaceError=1;
+      viewer.scene.globe.maximumScreenSpaceError=2;
       viewer.scene.screenSpaceCameraController.minimumZoomDistance=35;
       viewer.scene.screenSpaceCameraController.maximumZoomDistance=20000000;
 
@@ -137,7 +166,8 @@
         label:{text:"YOU",font:"bold 12px sans-serif",pixelOffset:new Cesium.Cartesian2(0,-25),fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE}
       });
       viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(0,0,20000000),orientation:{heading:0,pitch:Cesium.Math.toRadians(-90),roll:0}});
-      status("3D globe · live day/night sunlight");
+      dataStatus("Satellite imagery: loading · Terrain: loading · 3D buildings: loading");
+      status("3D globe · loading map data");
       return true;
     }catch(error){console.error("MyBikeBuddy 3D map:",error);status("3D map failed · using 2D map");return false;}
   }
