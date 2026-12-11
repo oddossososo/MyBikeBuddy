@@ -1,4 +1,4 @@
-const CACHE_NAME = "mybikebuddy-v27";
+const CACHE_NAME = "mybikebuddy-v28";
 const APP_FILES = ["./", "./index.html", "./styles.css", "./app.js", "./globe.js", "./auth.js", "./voice.js", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
