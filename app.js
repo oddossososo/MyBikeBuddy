@@ -16,7 +16,7 @@
   const COUNTRY_NAMES = { AU:"Australia", US:"United States", GB:"United Kingdom", CA:"Canada", NZ:"New Zealand", IE:"Ireland", LR:"Liberia" };
   const state = {
     active:false, simulation:false, simulationTimer:null, watchId:null, gpsRetryTimer:null, gpsRetryCount:0, gpsPermissionBlocked:false,
-    motionEnabled:false, indoorMode:false, stepCount:0, lastStepAt:0, motionPeakArmed:true, stepTimes:[], indoorDistanceM:0, gravityBaseline:null, lastGyroMagnitude:0,
+    motionEnabled:false, indoorMode:false, stepCount:0, lastStepAt:0, motionPeakArmed:true, stepTimes:[], indoorDistanceM:0, indoorSpeedKmh:0, indoorSpeedTargetKmh:0, gravityBaseline:null, lastGyroMagnitude:0,
     wakeLock:null, startedAt:0, elapsedBeforePause:0, lastPosition:null, lastAcceptedSpeedMps:null,
     lastFixAt:0, gpsAccuracy:null, speedSamples:[], speedKmh:null, distanceM:0, maxKmh:0,
     elevationGainM:0, elevationLossM:0, filteredAltitude:null, previousFilteredAltitude:null,
@@ -424,6 +424,7 @@
     state.indoorMode = enabled;
     state.speedSamples = [];
     state.lastAcceptedSpeedMps = null;
+    state.indoorSpeedKmh = 0; state.indoorSpeedTargetKmh = 0;
     if (enabled) {
       $("gpsMessage").textContent = state.motionEnabled
         ? "Indoor mode · estimating speed and distance from device steps."
@@ -460,9 +461,8 @@
         const intervals = [];
         for (let i=1;i<state.stepTimes.length;i++) intervals.push((state.stepTimes[i]-state.stepTimes[i-1])/1000);
         const cadence = intervals.length / intervals.reduce((sum,v)=>sum+v,0);
-        state.speedKmh = cadence * (cadence >= 2.25 ? 0.9 : 0.72) * 3.6;
-        state.maxKmh = Math.max(state.maxKmh,state.speedKmh);
-      } else state.speedKmh = 0;
+        state.indoorSpeedTargetKmh = Math.min(18, cadence * (cadence >= 2.25 ? 0.9 : 0.72) * 3.6);
+      } else state.indoorSpeedTargetKmh = 0;
       $("gpsMessage").textContent = "Indoor estimate · "+state.stepCount+" steps · about "+state.indoorDistanceM.toFixed(1)+" m.";
       updateDisplay();
     }
@@ -505,7 +505,14 @@
     else if (state.active && gpsFresh) setIndoorMode(false);
     if (state.active && state.indoorMode) {
       if (!state.motionEnabled) state.speedKmh=null;
-      else if (!state.lastStepAt || Date.now()-state.lastStepAt>1800) state.speedKmh=0;
+      else {
+        const now=Date.now(), stepAge=state.lastStepAt?now-state.lastStepAt:Infinity;
+        const target=stepAge<=1400?state.indoorSpeedTargetKmh:state.indoorSpeedTargetKmh*Math.max(0,1-(stepAge-1400)/2200);
+        state.indoorSpeedKmh += (target-state.indoorSpeedKmh)*0.28;
+        if (state.indoorSpeedKmh<0.12) state.indoorSpeedKmh=0;
+        state.speedKmh=state.indoorSpeedKmh;
+        state.maxKmh=Math.max(state.maxKmh,state.speedKmh);
+      }
     } else if (state.active && (!state.lastFixAt || Date.now()-state.lastFixAt>7000)) {
       state.speedKmh=null; setTrust("waiting","GPS stale");
       $("gpsMessage").textContent="No fresh GPS update. Speed is hidden rather than showing an old value.";
@@ -520,9 +527,11 @@
     const displaySpeed=state.speedKmh===null?0:shownSpeed(state.speedKmh);
     // Grow the dial from the ride's peak speed, easing the range outward.
     // Extra headroom prevents the needle jumping backwards at scale boundaries.
-    const targetScale=Math.max(20,shownSpeed(state.maxKmh)+10);
-    state.dialScaleMax += (targetScale-state.dialScaleMax)*0.22;
-    if (Math.abs(targetScale-state.dialScaleMax)<0.15) state.dialScaleMax=targetScale;
+    const currentScale=state.dialScaleMax||20;
+    const targetScale=Math.max(20,Math.ceil(Math.max(0,shownSpeed(state.maxKmh)-currentScale*0.88)/10)*10+currentScale);
+    const nextScale=targetScale>currentScale?Math.min(targetScale,currentScale+10):currentScale;
+    state.dialScaleMax += (nextScale-state.dialScaleMax)*0.16;
+    if (Math.abs(nextScale-state.dialScaleMax)<0.08) state.dialScaleMax=nextScale;
     const scaleMax=state.dialScaleMax;
     const ratio=Math.max(0,Math.min(1,displaySpeed/scaleMax));
     const needleAngle=-90+ratio*180;
