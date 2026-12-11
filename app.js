@@ -527,7 +527,7 @@
     const displaySpeed=state.speedKmh===null?0:shownSpeed(state.speedKmh);
     // Grow the dial from the ride's peak speed, easing the range outward.
     // Extra headroom prevents the needle jumping backwards at scale boundaries.
-    if (shownSpeed(state.maxKmh)>=state.dialScaleTarget*0.88) state.dialScaleTarget+=10;
+    if (shownSpeed(state.maxKmh)>=state.dialScaleTarget*0.88) state.dialScaleTarget+=5;
     const targetScale=Math.max(20,state.dialScaleTarget);
     state.dialScaleMax += (targetScale-state.dialScaleMax)*0.16;
     if (Math.abs(targetScale-state.dialScaleMax)<0.08) state.dialScaleMax=targetScale;
@@ -545,28 +545,29 @@
     const ticks=$("dialTicks");
     if(ticks){
       ticks.innerHTML="";
-      for(let i=0;i<=20;i++){
-        const angle=(-180+i*9)*Math.PI/180;
-        const major=i%5===0;
-        const r1=major?94:101,r2=110;
+      const divisions=Math.max(1,Math.ceil(scaleMax/2.5));
+      for(let i=1;i<divisions;i++){
+        const value=scaleMax*i/divisions;
+        const major=Math.abs(value/5-Math.round(value/5))<0.08;
+        const angle=(-180+(value/scaleMax)*180)*Math.PI/180;
+        const r1=major?94:102,r2=110;
         const x1=150+Math.cos(angle)*r1,y1=150+Math.sin(angle)*r1;
         const x2=150+Math.cos(angle)*r2,y2=150+Math.sin(angle)*r2;
         const line=document.createElementNS("http://www.w3.org/2000/svg","line");
         line.setAttribute("x1",x1);line.setAttribute("y1",y1);line.setAttribute("x2",x2);line.setAttribute("y2",y2);
         line.setAttribute("class",major?"dial-tick dial-tick-major":"dial-tick");
         ticks.appendChild(line);
-        if(major&&i>0&&i<20){
+        if(major){
           const label=document.createElementNS("http://www.w3.org/2000/svg","text");
-          const lr=79, lx=150+Math.cos(angle)*lr, ly=150+Math.sin(angle)*lr+3;
+          const lr=79,lx=150+Math.cos(angle)*lr,ly=150+Math.sin(angle)*lr+3;
           label.setAttribute("x",lx);label.setAttribute("y",ly);label.setAttribute("text-anchor","middle");
           label.setAttribute("class","dial-number");
-          const value=scaleMax*i/20;
-          label.textContent=Number(value.toFixed(0));
+          label.textContent=String(Math.round(value/5)*5);
           ticks.appendChild(label);
         }
       }
     }
-    $("dialMaxLabel").textContent=String(scaleMax);
+    $("dialMaxLabel").textContent=String(Math.round(state.dialScaleTarget));
     $("gpsAccuracy").textContent=state.gpsAccuracy===null?"Accuracy —":"Accuracy "+Math.round(state.gpsAccuracy)+" m";
   }
   function setStatus(label,message) {
@@ -705,7 +706,7 @@
     $("startButton").disabled=true; $("stopButton").disabled=false; $("retryGpsButton").hidden=true;
     setTrust("waiting","Searching…"); setStatus("GPS starting","Requesting precise GPS. Keep your phone secured and stay aware of traffic.");
     enableMotionSensors(); startGpsWatch(); acquireWakeLock();
-    state.timerId=window.setInterval(updateDisplay,500); updateDisplay();
+    state.timerId=window.setInterval(updateDisplay,100); updateDisplay();
   }
   async function stopRide() {
     if (!state.active) return;
