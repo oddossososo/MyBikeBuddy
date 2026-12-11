@@ -53,9 +53,7 @@
     $("distanceUnit").textContent = " " + distanceUnitLabel();
     $("averageUnit").textContent = " " + unit;
     $("maxUnit").textContent = " " + unit;
-    $("speedScale").innerHTML = unit === "mph"
-      ? "<span>0</span><span>9</span><span>19</span><span>28</span><span>37+</span>"
-      : "<span>0</span><span>15</span><span>30</span><span>45</span><span>60+</span>";
+    // The analogue dial generates its own labels from the active speed range.
   }
   const toRad = n => n * Math.PI / 180;
   function haversine(a,b) {
