@@ -90,7 +90,7 @@
       el.innerHTML='<span class="rider-marker-pulse"></span><span class="rider-marker-icon">🚴</span><span class="rider-marker-label">YOU</span>';
       el.setAttribute("aria-label","Your live GPS location");
       state.mapMarker=new maplibregl.Marker({element:el,anchor:"center"}).setLngLat([longitude,latitude]).addTo(state.map);
-      state.map.easeTo({center:[longitude,latitude],zoom:17.2,pitch:58,duration:650});
+      state.map.easeTo({center:[longitude,latitude],zoom:17.2,pitch:0,duration:650});
       return;
     }
     const from=state.mapMarker.getLngLat(),to={lng:longitude,lat:latitude};
@@ -178,7 +178,7 @@
       const source=state.map.getSource("ride-route");
       if(source)source.setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:state.mapPoints.map(p=>[p[1],p[0]])}});
       const last=state.mapPoints[state.mapPoints.length-1];
-      state.map.easeTo({center:[last[1],last[0]],zoom:15.5,pitch:55,duration:650});
+      state.map.easeTo({center:[last[1],last[0]],zoom:15.5,pitch:0,duration:650});
     }
     if(window.myBikeBuddyGlobe){
       const last=state.mapPoints[state.mapPoints.length-1];
@@ -198,7 +198,7 @@
       return;
     }
 
-    const satelliteStyle="https://tiles.openfreemap.org/styles/bright"; // Google-Maps-inspired vector street map: roads, parks, water, labels and places.
+    const satelliteStyle="https://tiles.openfreemap.org/styles/positron"; // Minimal, clean 2D map.
     let styleLoaded=false;
     const showMapError=message=>{
       $("mapStatus").textContent="Map loading issue";
@@ -213,17 +213,17 @@
         minZoom:3,
         maxZoom:20,
         pitch:58,
-        maxPitch:75,
+        maxPitch:0,
         bearing:0,
         attributionControl:true,
-        pitchWithRotate:true,
-        dragRotate:true,
+        pitchWithRotate:false,
+        dragRotate:false,
         cooperativeGestures:true
       });
       window.myBikeBuddyMapResize=()=>state.map&&state.map.resize();
       state.map.addControl(new maplibregl.NavigationControl({showCompass:true}),"top-right");
       // Enable two-finger map rotation/tilt on touchscreens.
-      if (state.map.touchZoomRotate) state.map.touchZoomRotate.enableRotation();
+      if (state.map.touchZoomRotate) state.map.touchZoomRotate.disableRotation();
       if (state.map.dragRotate) state.map.dragRotate.enable();
       state.map.on("load",()=>{
         styleLoaded=true;
@@ -237,11 +237,11 @@
           state.map.addLayer({id:"gps-accuracy-outline",type:"line",source:"gps-accuracy",paint:{"line-color":"#24b878","line-width":1.5,"line-opacity":.65}});
         }
         state.mapReady=true;
-        $("mapStatus").textContent="Google-style map · waiting for GPS";
+        $("mapStatus").textContent="Simple map · waiting for GPS";
         requestAnimationFrame(()=>{state.map.resize();refreshRideMapLayers();});
         // watchPosition retries transient GPS failures and stops after the first good fix.
         if(navigator.geolocation){
-          $("mapStatus").textContent="Google-style map · finding GPS…";
+          $("mapStatus").textContent="Simple map · finding GPS…";
           let firstFixWatch=null;
           firstFixWatch=navigator.geolocation.watchPosition(position=>{
             if(!state.map||!state.mapReady)return;
@@ -309,7 +309,7 @@
       $("mapRecenter").addEventListener("click",()=>{
         if(window.myBikeBuddyGlobe?.visible&&window.myBikeBuddyGlobe.recenter){window.myBikeBuddyGlobe.recenter();return;}
         if(state.mapMarker){
-          state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:17.2,pitch:58,duration:650});
+          state.map.easeTo({center:state.mapMarker.getLngLat(),zoom:17.2,pitch:0,duration:650});
           if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.update(state.lastPosition?.latitude,state.lastPosition?.longitude,state.gpsAccuracy,state.mapPoints,false);
           return;
         }
@@ -637,8 +637,7 @@
     $("unitSelect").addEventListener("change",event=>{settings.speedUnit=event.target.value;saveSettings();});
     applyRegionSettings();
     initRideMap();
-    // Prefer the 3D globe automatically; the 2D map remains available as a fallback.
-    if(window.myBikeBuddyGlobe)window.myBikeBuddyGlobe.setVisible(true);
+    // Keep the simple 2D map as the default; the globe remains optional.
     try { state.db=await openDatabase(); await loadRides(); }
     catch(error) { console.error(error); $("historyList").textContent="This browser does not support local ride history."; }
     if ("serviceWorker" in navigator&&location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Offline setup unavailable",error));
